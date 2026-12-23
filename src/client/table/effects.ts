@@ -114,7 +114,7 @@ export function playEvent(e: Exclude<TableEvent, DurakEvent | ArschlochEvent>, v
     case 'end': {
       const { loser, ranking } = resultOf(view), arschloch = view.mode === 'arschloch';
       banner = null;
-      if (loser === view.me) { play(arschloch ? 'arschloch' : 'scheisskopf'); rain(45, [C.copper], 'head'); }
+      if (loser >= 0 && loser === view.me) { play(arschloch ? 'arschloch' : 'scheisskopf'); rain(45, [C.copper], 'head'); }
       else { play(ranking[0] === view.me && loser >= 0 ? (arschloch ? 'praesident' : 'gewonnen') : 'davongekommen'); rain(130, [C.amber, C.red, C.teal, C.leaf, C.cream, C.blue]); }
       return;
     }

@@ -1,5 +1,5 @@
 import { actors, beats, canGiveUp, canPass, canTransfer, nextActive, openPairs } from '../../shared/durak/rules.ts';
-import { app, type DurakTable, nameOf } from '../app.ts';
+import { app, type DurakTable, nameOf, watching } from '../app.ts';
 import { canTransferSelection, durakMove, layDurak, send, transferSelection } from '../controller.ts';
 import { text } from '../render/font.ts';
 import { C } from '../render/palette.ts';
@@ -9,7 +9,7 @@ import { box, hotspot } from '../render/widgets.ts';
 import { drawSuit } from '../table/durakEffects.ts';
 import { placeCount } from '../table/durakCards.ts';
 import { layout, pairPos } from '../table/layout.ts';
-import { actionButton, drawMessage, drawSeat, type Message, sideButtons } from './hud.ts';
+import { actionButton, drawMessage, drawSeat, drawWatching, type Message, sideButtons } from './hud.ts';
 
 export function drawDurakHud(t: DurakTable): void {
   const { g, me, view } = t, acting = actors(g);
@@ -18,6 +18,7 @@ export function drawDurakHud(t: DurakTable): void {
   });
   drawTalon(t);
   if (view.status !== 'game') return;
+  if (watching(view)) { drawWatching(); return; }
   if (canTransferSelection()) drawTransferPlace(t);
   drawMessage(message(t));
   drawButtons(t);

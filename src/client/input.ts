@@ -1,4 +1,4 @@
-import { app } from './app.ts';
+import { app, watching } from './app.ts';
 import { play, unlockAudio } from './audio.ts';
 import { changeSetting, clickCard, layArschloch, layDurak, laySelection, openOverlay } from './controller.ts';
 import { canvas, size } from './render/stage.ts';
@@ -26,14 +26,14 @@ export function initInput(): void {
     closeEmotes();
     const card = hoveredCard() ?? hoveredDurakCard() ?? hoveredArschlochCard();
     if (card) { clickCard(card.id, card.zone, card.slot); return; }
-    if (app.view?.status !== 'game' || app.overlay) return;
+    if (app.view?.status !== 'game' || app.overlay || watching(app.view)) return;
     const { x, y } = layout.pile;
     if (app.view.mode === 'durak') { if (overDurakTable(mouse.x, mouse.y)) layDurak(); }
     else if (Math.abs(mouse.x - x) < 60 && Math.abs(mouse.y - y) < 42) { if (app.view.mode === 'arschloch') layArschloch(); else laySelection(); }
   });
   window.addEventListener('keydown', e => {
     if (e.target instanceof HTMLInputElement) return;
-    if (e.key === 'Escape') { closeEmotes(); if (app.overlay) openOverlay(null); else if (app.view) app.sel = []; else app.screen = 'menu'; }
+    if (e.key === 'Escape') { closeEmotes(); if (app.overlay) openOverlay(null); else if (app.view) app.sel = []; else app.screen = app.screen === 'games' ? 'online' : 'menu'; }
     else if (e.key === 'm') changeSetting('sound', !settings.sound);
     else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); unlockAudio(); (e.key === ' ' ? spaceButton() : mainButton())?.fn(); }
   });

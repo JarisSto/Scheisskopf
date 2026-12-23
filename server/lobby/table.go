@@ -24,7 +24,7 @@ type reveal struct {
 	Cards []game.Card `json:"cards"`
 }
 
-// view ist der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0.
+// view ist der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0. Me = -1: Zuschauer.
 type view struct {
 	Mode       string           `json:"mode"`
 	Me         int              `json:"me"`

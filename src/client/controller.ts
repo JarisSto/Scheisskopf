@@ -23,7 +23,7 @@ export function initOnline(): void {
   let guests = 0;
   listen({
     message(msg) {
-      if (msg.type === 'update' && app.conn !== onlineTable) { closeTable(); app.conn = onlineTable; app.screen = 'online'; }
+      if (msg.type === 'update' && app.conn !== onlineTable) { closeTable(); app.conn = onlineTable; if (app.screen === 'menu') app.screen = 'online'; }
       receive(msg);
     },
     room() {
@@ -101,11 +101,11 @@ function receiveDurak({ view, event, resync }: Extract<ServerMessage, { type: 'u
   app.view = view;
   setAmbience(true);
   const { g, player, me, myTurn } = durakTable()!;
-  updateLayout(g.players.length, 'durak');
+  updateLayout(view);
   if (event?.type === 'deal') {
     resetEffects(); clearCards();
     let i = 0;
-    for (let k = 0; k < player.hand.length; k++) for (const p of g.players) addCard(p.hand[k]!.id, app.now + 0.2 + i++ * 0.045);
+    for (let k = 0; k < g.players[0]!.hand.length; k++) for (const p of g.players) addCard(p.hand[k]!.id, app.now + 0.2 + i++ * 0.045);
     for (const c of g.draw) addCard(c.id, 0);
   } else if (resync || !app.cards.size) {
     clearCards();
@@ -125,7 +125,7 @@ function receiveArschloch({ view, event, resync }: Extract<ServerMessage, { type
   app.view = view;
   setAmbience(true);
   const { g, player, myTurn } = arschlochTable()!;
-  updateLayout(g.players.length, 'arschloch');
+  updateLayout(view);
   if (event?.type === 'deal') {
     app.ask = 0;
     resetEffects(); clearCards();
@@ -159,8 +159,8 @@ function clearCards(): void {
 /** Alle Karten auf den Nachziehstapel legen und reihum losschicken */
 function dealCards(): void {
   clearCards();
-  const { g } = table()!, n = g.players.length;
-  updateLayout(n);
+  const { g, view } = table()!, n = g.players.length;
+  updateLayout(view);
   let i = 0;
   for (const zone of ['hidden', 'open', 'hand'] as const) for (let k = 0; k < g.players[0]![zone].length; k++) for (const p of g.players) addCard(p[zone][k]!.id, app.now + 0.2 + i++ * Math.min(0.05, 1.6 / (n * 11)));
   for (const c of g.draw) addCard(c.id, 0);
@@ -169,8 +169,8 @@ function dealCards(): void {
 /** Alle Karten einer laufenden Partie ohne Austeilen hinlegen */
 function placeCards(): void {
   clearCards();
-  const { g } = table()!;
-  updateLayout(g.players.length);
+  const { g, view } = table()!;
+  updateLayout(view);
   for (const c of [...g.draw, ...g.pile, ...g.players.flatMap(p => [...p.hand, ...p.open, ...p.hidden])]) if (c) addCard(c.id, 0);
 }
 

@@ -7,6 +7,7 @@ import { C } from '../render/palette.ts';
 import { portrait } from '../render/portraits.ts';
 import { size, ui } from '../render/stage.ts';
 import { box, button, field, panel } from '../render/widgets.ts';
+import { panelEye } from './watchers.ts';
 
 let seats = 4, hostName = '';
 
@@ -40,18 +41,21 @@ export function drawOnline(): void {
   field('host', l, other + 18, half, c, { value: hostName, max: NAME_MAX, hint: 'Name', label: 'Name des Hosts', onInput: s => { hostName = s; online.error = ''; }, onEnter: join });
   button(r - half, other + 18, half, c, 'Beitreten', join, { on: on && !!hostName.trim(), col: C.blue });
 
-  const note = online.busy ? 'Verbinde' : online.error, back = size.big ? 120 : 80;
+  const note = online.busy ? 'Verbinde' : online.error, count = online.rooms?.length;
   text(ui, fit(note, w - 20), size.W / 2, other + 27 + c, { a: 0.5, col: online.busy ? C.sand : C.skin });
-  button((size.W - back) / 2, other + 38 + c, back, c - 1, 'Zurück', () => { app.screen = 'menu'; online.error = ''; }, { col: C.green });
+  button(l, other + 38 + c, half, c - 1, 'Zurück', () => { app.screen = 'menu'; online.error = ''; }, { col: C.green });
+  button(r - half, other + 38 + c, half, c - 1, count ? `Alle Spiele (${count})` : 'Alle Spiele', () => { app.screen = 'games'; online.error = ''; }, { col: C.teal, small: true });
 }
 
 /** Warteraum: Plätze, Bots, Start */
 export function drawLobby(room: RoomInfo): void {
   const host = isHost(), { tall, big } = size, ch = tall ? size.tap + 3 : 28, bh = big ? size.tap : 18, kick = tall ? size.tap - 6 : big ? 22 : 14;
   const rows = Math.ceil(room.max / 2), w = Math.min(300, size.W - 6), mh = big ? size.tap : 16, h = 68 + mh + rows * (ch + 4) + bh, { x, y } = panel(w, h);
-  const cell = Math.round((w - 20) / 2), tab = Math.floor((w - 24) / 3), title = `Tisch von ${room.seats[room.host]?.name ?? ''}`;
-  text(ui, title, size.W / 2, y + 10, { k: textW(title, 2) < w - 12 ? 2 : 1, a: 0.5, col: C.amber });
-  text(ui, host ? 'Freunde treten mit deinem Namen bei' : 'Warte, bis der Host startet', size.W / 2, y + 29, { a: 0.5, col: C.sand });
+  const cell = Math.round((w - 20) / 2), tab = Math.floor((w - 24) / 3), owner = room.seats[room.host]?.name ?? '', title = `Tisch von ${owner}`, watch = room.me < 0;
+  text(ui, title, size.W / 2, y + 10, { k: textW(title, 2) < w - (room.watchers.length ? 96 : 12) ? 2 : 1, a: 0.5, col: C.amber });
+  text(ui, host ? 'Freunde treten mit deinem Namen bei' : watch ? 'Du schaust zu' : 'Warte, bis der Host startet', size.W / 2, y + 29, { a: 0.5, col: C.sand });
+
+  panelEye(x, y, w);
 
   // Welches Spiel: Der Host kann hier wechseln
   if (host) MODES.forEach((mode, i) => button(x + 8 + i * (tab + 4), y + 40, tab, mh - 3, MODE_NAME[mode], () => { if (mode !== room.mode) request({ type: 'mode', mode }); }, { col: mode === room.mode ? C.leaf : C.plum, small: true, on: room.seats.length <= maxPlayers(mode) }));
@@ -77,7 +81,8 @@ export function drawLobby(room: RoomInfo): void {
   const by = y + h - bh - 10, bw = big ? 118 : 88;
   if (online.error) text(ui, fit(online.error, w - 12), size.W / 2, by - 11, { a: 0.5, col: C.skin });
   if (host) button(size.W / 2 - bw - 4, by, bw, bh, 'Starten', () => request({ type: 'start' }), { on: room.seats.length >= minPlayers(room.mode), main: true });
-  button(host ? size.W / 2 + 4 : size.W / 2 - bw / 2, by, bw, bh, 'Verlassen', leaveRoom, { col: C.wine });
+  if (watch) button(size.W / 2 - bw - 4, by, bw, bh, 'Mitspielen', () => request({ type: 'join', name: owner }), { on: room.seats.length < room.max, main: true });
+  button(host || watch ? size.W / 2 + 4 : size.W / 2 - bw / 2, by, bw, bh, 'Verlassen', leaveRoom, { col: C.wine });
 }
 
 /** Hinweis, solange die Verbindung weg ist */

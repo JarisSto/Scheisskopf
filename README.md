@@ -36,10 +36,12 @@ Ein nginx ist als Einziges von außen erreichbar. Er liefert den Client aus und 
 
 1. **Online** wählen und einen Namen eingeben. Er bleibt im `localStorage` gespeichert.
 2. **Hosten:** Höchstzahl der Spieler einstellen, in der Lobby Bots dazunehmen, starten.
-3. **Beitreten:** den Namen des Hosts eingeben.
+3. **Beitreten:** den Namen des Hosts eingeben oder unter **Alle Spiele** eine offene Lobby aussuchen.
+4. **Zuschauen:** in derselben Liste ein laufendes Spiel antippen.
 
 - Namen sind eindeutig, solange jemand verbunden ist. Es gibt kein Passwort: Ein zufälliges Token im Browser weist den Spieler aus.
 - Bricht die Verbindung ab, verbindet sich der Client neu. Nach 20 Sekunden spielt ein Bot weiter, bis der Mensch zurück ist.
+- Die Liste zeigt jeden Raum, private Räume gibt es nicht. Zuschauer sehen keine einzige Hand. Alle im Raum sehen ein Auge mit der Zahl der Zuschauer, ein Tipp darauf zeigt die Namen.
 - Geht der Host, wird der nächste Mitspieler Host.
 - Alles liegt im Arbeitsspeicher. Ein Neustart des Servers beendet laufende Partien.
 - Es gibt noch kein Zeitlimit pro Zug.
@@ -62,7 +64,7 @@ server/       Go-Backend
   game/         Regeln, Spielstand, Bots von Scheißkopf
   durak/        dasselbe für Durak
   arschloch/    dasselbe für Arschloch
-  lobby/        Tisch (Ablauf, Tempo), Räume, WebSocket, Mitteilungen (push)
+  lobby/        Tisch (Ablauf, Tempo), Räume, Spieleliste, WebSocket, Mitteilungen (push)
 src/shared/   Spiellogik im Client, für Bot-Partien ohne Server und für Hinweise beim Legen
   cards, state      Karten und Spielstand (reine Daten)
   rules, game, bot  Regeln, Aktionen, Bots
@@ -80,7 +82,7 @@ src/client/
   sw.js             Service Worker: offline, Mitteilungen anzeigen
   render/           Three.js, Tisch, Karten, 3D-Titel, Schrift, Knöpfe, Textfelder
   table/            Kartenpositionen, Ruhelage der Karten im Stapel (pile) und Effekte
-  ui/               Menü, Online und Lobby, Abstimmung, Spielanzeige, Regeln, Einstellungen, Ende
+  ui/               Menü, Online und Lobby, Spieleliste, Zuschauer, Abstimmung, Spielanzeige, Regeln, Einstellungen, Ende
 scripts/      dev (Start von allem), sw (Service Worker beim Build), icons (Favicon und App-Symbole), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs), figures (Bildübersicht der Emotes)
 sounds/       Seite zum Probehören
 docker/       nginx

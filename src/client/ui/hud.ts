@@ -1,7 +1,7 @@
 import { JOKER } from '../../shared/cards.ts';
 import { canCombine, canSwap, effective, mustTake, source } from '../../shared/rules.ts';
 import type { TableView } from '../../shared/protocol.ts';
-import { app, calm, type Table } from '../app.ts';
+import { app, calm, type Table, watching } from '../app.ts';
 import { canLaySelection, lateCards, laySelection, leave, openOverlay, send } from '../controller.ts';
 import { online } from '../net/online.ts';
 import { rankName, SPECIALS } from '../render/cardFaces.ts';
@@ -15,6 +15,7 @@ import { bubbleOf, isSkipped, moodOf } from '../table/effects.ts';
 import { emotesOn, isEmoting } from '../table/emotes.ts';
 import { layout, relativeSeat } from '../table/layout.ts';
 import { emoteButton } from './emotes.ts';
+import { eyeButton } from './watchers.ts';
 
 export function drawHud(t: Table, hover: Hover | null): void {
   const { g, me, view } = t;
@@ -23,6 +24,7 @@ export function drawHud(t: Table, hover: Hover | null): void {
   });
   drawPile(t);
   if (t.view.status !== 'game') return;
+  if (watching(view)) { drawWatching(); return; }
   drawMessage(message(t, hover));
   drawButtons(t);
 }
@@ -129,7 +131,7 @@ function buttonRow() {
   const { W, H, tall, big, tap } = size;
   const side = Math.max(46, Math.min(56, tap + 6)), gear = Math.max(34, Math.min(46, tap)), left = 2 * 5 + side + gear + 4;
   const w = tall ? Math.min(180, W - left - side - 10) : 84, h = big ? tap : 26;
-  const x = tall ? Math.max(left, Math.round((W - w) / 2)) : W - 90, y = tall || !big ? layout.buttonY : H - h - 7;
+  const x = tall ? Math.max(left, Math.round((W - w) / 2)) : W - 90, y = tall || !big || layout.buttonY >= H ? layout.buttonY : H - h - 7;
   return { side, gear, x, y, w, h };
 }
 
@@ -139,17 +141,26 @@ export function actionButton(label: string, fn: () => void, options: { on?: bool
   button(x, y, w, h, label, fn, { ...options, space: true });
 }
 
+/** Zuschauer: nichts zu tun, nur die Knöpfe am Rand */
+export function drawWatching(): void {
+  drawMessage({ s: 'Du schaust zu', col: C.cream });
+  sideButtons();
+}
+
 export function sideButtons(): void {
   const { W, tall, big } = size, { side, gear, x, y, h } = buttonRow(), plum = { col: C.plum };
   const sh = tall ? h : big ? h - 4 : 16, sy = tall ? y : y - sh - 6, sw = tall ? side : 40;
   button(tall ? 5 : x, sy, sw, sh, 'Menü', leave, plum);
   button(W - (tall ? side + 5 : 46), sy, sw, sh, 'Regeln', () => openOverlay('rules'), plum);
+  // Emotes gibt es nur gegen Bots, Zuschauer nur online: Beide Knöpfe teilen sich einen Platz
   const options = { ...plum, icon: 'gear' as const };
   if (tall) {
     button(5 + side + 4, sy, gear, sh, 'Einstellungen', () => openOverlay('settings'), options);
     emoteButton(W - side - 5, sy - sh - 6, side, sh, W - 5);
+    eyeButton(W - side - 5, sy - sh - 6, side, sh);
   } else {
-    button(x, sy - sh - 4, emotesOn() ? 40 : 84, sh, 'Einstellungen', () => openOverlay('settings'), emotesOn() ? options : plum);
+    const half = eyeButton(W - 46, sy - sh - 4, 40, sh) || emotesOn();
+    button(x, sy - sh - 4, half ? 40 : 84, sh, 'Einstellungen', () => openOverlay('settings'), half ? options : plum);
     emoteButton(W - 46, sy - sh - 4, 40, sh, W - 6);
   }
 }

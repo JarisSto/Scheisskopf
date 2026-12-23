@@ -88,6 +88,7 @@ export interface Reveal { seat: number; cards: Card[] }
 /** Der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0. */
 export interface TableView {
   mode: Mode;
+  /** Eigener Platz, -1 = Zuschauer: alle Hände sind verdeckt */
   me: number;
   seats: Seat[];
   status: 'vote' | 'game' | 'end';
@@ -112,11 +113,27 @@ export interface RoomSeat extends Seat { online: boolean }
 
 export interface RoomInfo {
   mode: Mode;
+  /** Eigener Platz, -1 = Zuschauer */
   me: number;
   host: number;
   max: number;
   status: 'lobby' | 'game';
   seats: RoomSeat[];
+  /** Namen der Zuschauer */
+  watchers: string[];
+}
+
+/** Ein Raum in der Spieleliste */
+export interface ListedRoom {
+  /** Über diesen Namen tritt man bei oder schaut zu */
+  host: string;
+  mode: Mode;
+  status: 'lobby' | 'game';
+  seats: number;
+  max: number;
+  watchers: number;
+  /** Hier wartet noch ein Platz auf mich */
+  mine: boolean;
 }
 
 export type OnlineRequest =
@@ -124,7 +141,9 @@ export type OnlineRequest =
   | { type: 'hello'; name: string; token: string }
   | { type: 'host'; max: number; mode: Mode }
   | { type: 'mode'; mode: Mode }
-  | { type: 'join'; name: string }
+  | { type: 'join' | 'watch'; name: string }
+  /** Spieleliste abonnieren oder abbestellen, geht auch ohne Anmeldung */
+  | { type: 'list'; on: boolean }
   | { type: 'leave' | 'addBot' | 'start' | 'lobby' }
   | { type: 'remove'; seat: number }
   /** App nicht zu sehen: Statt Ton und Bild gibt es Mitteilungen */
@@ -137,5 +156,6 @@ export type OnlineMessage =
   | ServerMessage
   | { type: 'welcome'; name: string; pushKey: string }
   | { type: 'room'; room: RoomInfo | null }
+  | { type: 'rooms'; rooms: ListedRoom[] }
   /** Derselbe Spieler hat sich woanders angemeldet */
   | { type: 'replaced' };

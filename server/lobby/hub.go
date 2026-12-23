@@ -2,6 +2,7 @@
 package lobby
 
 import (
+	"cmp"
 	crand "crypto/rand"
 	"errors"
 	"math/rand/v2"
@@ -19,7 +20,10 @@ import (
 	"scheisskopf/game"
 )
 
-const maxRooms = 500
+const (
+	maxRooms    = 500
+	maxWatchers = 50 // je Raum
+)
 
 // Spiele, wie Mode in protocol.ts
 const (
@@ -53,8 +57,9 @@ var botNames = []string{"Günter", "Uschi", "Kalle", "Rosi", "Horst", "Elke", "M
 // player ist ein Mensch. Das Token kennt nur sein Browser, damit findet er nach einem Abbruch zurück.
 type player struct {
 	token, name string
-	conn        *client // nil = gerade nicht verbunden
-	room        *room
+	conn        *client               // nil = gerade nicht verbunden
+	room        *room                 // Raum, in dem er mitspielt
+	watch       *room                 // Raum, in dem er zuschaut; höchstens eins von beiden ist gesetzt
 	drops       int                   // Anzahl Abbrüche, entwertet alte Fristen
 	away        bool                  // verbunden, aber die App ist nicht zu sehen
 	sub         *webpush.Subscription // nil = will keine Mitteilungen
@@ -79,6 +84,8 @@ type room struct {
 	seats []*seat
 	table *table  // nil = noch in der Lobby
 	last  []*seat // Arschloch: Rangfolge der letzten Runde
+	// watchers schauen zu und sehen keine einzige Hand
+	watchers []*player
 }
 
 // Hub hält den gesamten Zustand. Eine einzige Sperre schützt alles, auch die Timer der Tische.
@@ -86,7 +93,10 @@ type Hub struct {
 	mu      sync.Mutex
 	players map[string]*player // nach Token
 	names   map[string]*player // nach kleingeschriebenem Namen
-	rooms   int
+	rooms   []*room            // älteste zuerst
+	// browsers haben die Spieleliste offen, listDue: eine neue Liste ist schon unterwegs
+	browsers map[*client]bool
+	listDue  bool
 	// Grace: So lange wartet ein Platz auf jemanden, dessen Verbindung weg ist
 	Grace time.Duration
 	// Scale: 1 = normales Tempo, kleiner = schneller (Tests)
@@ -98,7 +108,7 @@ type Hub struct {
 
 func NewHub() *Hub {
 	s := newPusher()
-	return &Hub{players: map[string]*player{}, names: map[string]*player{}, Grace: 20 * time.Second, Scale: 1, pushKey: s.public, push: s.send}
+	return &Hub{players: map[string]*player{}, names: map[string]*player{}, browsers: map[*client]bool{}, Grace: 20 * time.Second, Scale: 1, pushKey: s.public, push: s.send}
 }
 
 type roomSeat struct {
@@ -113,6 +123,8 @@ type roomInfo struct {
 	Max    int        `json:"max"`
 	Status string     `json:"status"`
 	Seats  []roomSeat `json:"seats"`
+	// Watchers: Namen der Zuschauer
+	Watchers []string `json:"watchers"`
 }
 
 type msg map[string]any
@@ -121,17 +133,18 @@ var (
 	validName  = regexp.MustCompile(`^[A-Za-zÄÖÜäöüß0-9 .-]{2,12}$`)
 	validToken = regexp.MustCompile(`^[A-Za-z0-9-]{16,64}$`)
 
-	errHello   = errors.New("Name: 2 bis 12 Buchstaben oder Ziffern")
-	errTaken   = errors.New("Der Name ist schon vergeben")
-	errNoRoom  = errors.New("Unter dem Namen läuft kein Spiel")
-	errRunning = errors.New("Das Spiel läuft schon")
-	errFull    = errors.New("Das Spiel ist voll")
-	errHost    = errors.New("Das darf nur der Host")
-	errInRoom  = errors.New("Du bist schon in einem Spiel")
-	errFew     = errors.New("Mindestens 2 Spieler nötig")
-	errFew3    = errors.New("Arschloch geht erst ab 3 Spielern")
-	errMany    = errors.New("Für dieses Spiel seid ihr zu viele")
-	errServer  = errors.New("Server ist voll, versuch es später")
+	errHello    = errors.New("Name: 2 bis 12 Buchstaben oder Ziffern")
+	errTaken    = errors.New("Der Name ist schon vergeben")
+	errNoRoom   = errors.New("Unter dem Namen läuft kein Spiel")
+	errRunning  = errors.New("Das Spiel läuft schon")
+	errFull     = errors.New("Das Spiel ist voll")
+	errHost     = errors.New("Das darf nur der Host")
+	errInRoom   = errors.New("Du bist schon in einem Spiel")
+	errFew      = errors.New("Mindestens 2 Spieler nötig")
+	errFew3     = errors.New("Arschloch geht erst ab 3 Spielern")
+	errMany     = errors.New("Für dieses Spiel seid ihr zu viele")
+	errWatchers = errors.New("Hier schauen schon zu viele zu")
+	errServer   = errors.New("Server ist voll, versuch es später")
 )
 
 func nameKey(s string) string { return strings.ToLower(s) }
@@ -150,7 +163,7 @@ func (h *Hub) hello(c *client, name, token string) (*player, error) {
 		p = &player{token: token}
 	}
 	// Im Spiel bleibt der alte Name
-	if p.room == nil {
+	if p.room == nil && p.watch == nil {
 		if o := h.names[nameKey(name)]; o != nil && o != p {
 			return nil, errTaken
 		}
@@ -165,7 +178,7 @@ func (h *Hub) hello(c *client, name, token string) (*player, error) {
 	}
 	p.conn, p.away, p.origin = c, false, c.origin
 	c.send(msg{"type": "welcome", "name": p.name, "pushKey": h.pushKey})
-	r := p.room
+	r := cmp.Or(p.room, p.watch)
 	if r == nil {
 		c.send(msg{"type": "room", "room": nil})
 		return p, nil
@@ -173,7 +186,9 @@ func (h *Hub) hello(c *client, name, token string) (*player, error) {
 	i := r.seatOf(p)
 	h.sendRoom(r)
 	if r.table != nil {
-		r.table.setBot(i, false)
+		if i >= 0 {
+			r.table.setBot(i, false)
+		}
 		c.send(resync(r.table, i))
 	}
 	return p, nil
@@ -181,6 +196,7 @@ func (h *Hub) hello(c *client, name, token string) (*player, error) {
 
 // gone: Verbindung ist weg. Der Platz bleibt eine Weile frei, dann übernimmt ein Bot.
 func (h *Hub) gone(c *client) {
+	delete(h.browsers, c)
 	p := c.p
 	if p == nil || p.conn != c {
 		return
@@ -188,17 +204,17 @@ func (h *Hub) gone(c *client) {
 	p.conn = nil
 	p.drops++
 	drop := p.drops
-	r := p.room
+	r := cmp.Or(p.room, p.watch)
 	if r == nil {
 		h.forget(p)
 		return
 	}
 	h.sendRoom(r)
 	h.after(h.Grace, func() {
-		if p.conn != nil || p.room != r || p.drops != drop {
+		if p.conn != nil || cmp.Or(p.room, p.watch) != r || p.drops != drop {
 			return
 		}
-		if r.table == nil {
+		if r.table == nil || p.watch == r {
 			h.leave(p)
 			return
 		}
@@ -226,17 +242,17 @@ func (h *Hub) after(d time.Duration, fn func()) {
 
 func (h *Hub) host(p *player, size int, mode string) error {
 	switch {
-	case p.room != nil:
+	case p.room != nil || p.watch != nil:
 		return errInRoom
 	case maxPlayers(mode) == 0:
 		return errNotNow
 	case size < minPlayers(mode) || size > maxPlayers(mode):
 		return errors.New(strconv.Itoa(minPlayers(mode)) + " bis " + strconv.Itoa(maxPlayers(mode)) + " Spieler")
-	case h.rooms >= maxRooms:
+	case len(h.rooms) >= maxRooms:
 		return errServer
 	}
-	h.rooms++
 	r := &room{mode: mode, host: p, max: size}
+	h.rooms = append(h.rooms, r)
 	p.room = r
 	r.seats = []*seat{{name: p.name, avatar: -1, token: p.token, p: p}}
 	h.sendRoom(r)
@@ -260,7 +276,7 @@ func (h *Hub) setMode(p *player, mode string) error {
 	return nil
 }
 
-// join: Beitreten über den Namen des Hosts (oder eines Mitspielers).
+// join: Beitreten über den Namen des Hosts (oder eines Mitspielers). Auch Zuschauer können sich so dazusetzen.
 func (h *Hub) join(p *player, name string) error {
 	if p.room != nil {
 		return errInRoom
@@ -276,6 +292,7 @@ func (h *Hub) join(p *player, name string) error {
 		if i < 0 {
 			return errRunning
 		}
+		h.unwatch(p, r)
 		r.seats[i].p, r.seats[i].name = p, p.name
 		r.table.seats[i].Name = p.name
 		p.room = r
@@ -287,10 +304,58 @@ func (h *Hub) join(p *player, name string) error {
 	if len(r.seats) >= r.max {
 		return errFull
 	}
+	h.unwatch(p, r)
 	p.room = r
 	r.seats = append(r.seats, &seat{name: p.name, avatar: r.freeAvatar(true), token: p.token, p: p})
 	h.sendRoom(r)
 	return nil
+}
+
+// watchRoom: Zuschauen über den Namen des Hosts. Wer dort noch einen Platz hat, bekommt ihn zurück.
+func (h *Hub) watchRoom(p *player, name string) error {
+	if p.room != nil || p.watch != nil {
+		return errInRoom
+	}
+	o := h.names[nameKey(cleanName(name))]
+	if o == nil || o.room == nil {
+		return errNoRoom
+	}
+	r := o.room
+	if r.hasSeat(p) {
+		return h.join(p, name)
+	}
+	if len(r.watchers) >= maxWatchers {
+		return errWatchers
+	}
+	p.watch = r
+	r.watchers = append(r.watchers, p)
+	h.sendRoom(r)
+	if r.table != nil {
+		p.conn.send(resync(r.table, -1))
+	}
+	return nil
+}
+
+// unwatch: p setzt sich in Raum `to` und schaut nirgends mehr zu.
+func (h *Hub) unwatch(p *player, to *room) {
+	if old := p.watch; old != nil {
+		old.dropWatcher(p)
+		if old != to { // `to` bekommt gleich ohnehin den neuen Stand
+			h.sendRoom(old)
+		}
+	}
+}
+
+func (r *room) dropWatcher(p *player) {
+	if p.watch == r {
+		p.watch = nil
+		r.watchers = slices.DeleteFunc(r.watchers, func(o *player) bool { return o == p })
+	}
+}
+
+// hasSeat: p ist aus der laufenden Partie gegangen und kann zurück.
+func (r *room) hasSeat(p *player) bool {
+	return p != nil && r.table != nil && slices.ContainsFunc(r.seats, func(s *seat) bool { return s.token == p.token })
 }
 
 func (h *Hub) addBot(p *player) error {
@@ -414,6 +479,11 @@ func (h *Hub) start(p *player) error {
 				s.p.conn.send(msg{"type": "update", "view": t.viewFor(i), "event": ev})
 			}
 		}
+		for _, p := range r.watchers {
+			if p.conn != nil {
+				p.conn.send(msg{"type": "update", "view": t.viewFor(-1), "event": ev})
+			}
+		}
 		h.alert(r, t, ev)
 	}
 	r.table = t
@@ -437,8 +507,18 @@ func (r *room) standing() []int {
 	return out
 }
 
-// leave: Spieler verlässt den Raum. In einer laufenden Partie spielt ein Bot für ihn weiter.
+// leave: Spieler oder Zuschauer verlässt den Raum. In einer laufenden Partie spielt ein Bot für den Spieler weiter.
 func (h *Hub) leave(p *player) {
+	if w := p.watch; w != nil {
+		w.dropWatcher(p)
+		if p.conn != nil {
+			p.conn.send(msg{"type": "room", "room": nil})
+		} else {
+			h.forget(p)
+		}
+		h.sendRoom(w)
+		return
+	}
 	r := p.room
 	if r == nil {
 		return
@@ -470,7 +550,7 @@ func (h *Hub) settle(r *room) {
 			i = slices.IndexFunc(r.seats, func(s *seat) bool { return present(s.p) })
 		}
 		if i < 0 {
-			h.rooms--
+			h.rooms = slices.DeleteFunc(h.rooms, func(o *room) bool { return o == r })
 			r.table = nil // hält auch alle Timer an
 			for _, s := range r.seats {
 				if s.p != nil {
@@ -479,6 +559,16 @@ func (h *Hub) settle(r *room) {
 				}
 			}
 			r.seats = nil
+			for _, p := range slices.Clone(r.watchers) {
+				r.dropWatcher(p)
+				if p.conn == nil {
+					h.forget(p)
+					continue
+				}
+				p.conn.send(msg{"type": "room", "room": nil})
+				p.conn.send(msg{"type": "error", "message": "Das Spiel ist zu Ende, alle sind gegangen"})
+			}
+			h.listChanged()
 			return
 		}
 		r.host = r.seats[i].p
@@ -509,7 +599,11 @@ func (r *room) freeAvatar(human bool) int {
 }
 
 func (h *Hub) sendRoom(r *room) {
-	info := roomInfo{Mode: r.mode, Host: r.seatOf(r.host), Max: r.max, Status: "lobby"}
+	h.listChanged()
+	info := roomInfo{Mode: r.mode, Host: r.seatOf(r.host), Max: r.max, Status: "lobby", Watchers: []string{}}
+	for _, p := range r.watchers {
+		info.Watchers = append(info.Watchers, p.name)
+	}
 	if r.table != nil {
 		info.Status = "game"
 	}
@@ -520,6 +614,12 @@ func (h *Hub) sendRoom(r *room) {
 		if s.p != nil && s.p.conn != nil {
 			info.Me = i
 			s.p.conn.send(msg{"type": "room", "room": info})
+		}
+	}
+	info.Me = -1
+	for _, p := range r.watchers {
+		if p.conn != nil {
+			p.conn.send(msg{"type": "room", "room": info})
 		}
 	}
 }

@@ -1,4 +1,4 @@
-import type { Mode } from '../../shared/protocol.ts';
+import type { TableView } from '../../shared/protocol.ts';
 import { size } from '../render/stage.ts';
 
 /** Feste Punkte des Tisches in Spielpixeln */
@@ -15,11 +15,11 @@ export const layout = {
   rail: 0,
 };
 
-/** Der eigene Platz ist immer 0, die anderen folgen in Zugreihenfolge */
-export const relativeSeat = (seat: number, me: number, n: number) => (seat - me + n) % n;
+/** Der eigene Platz ist immer 0, die anderen folgen in Zugreihenfolge. Zuschauer (-1) haben alle Spieler gegenüber. */
+export const relativeSeat = (seat: number, me: number, n: number) => (me < 0 ? seat + 1 : (seat - me + n) % n);
 
-export function updateLayout(players: number, mode: Mode = 'scheisskopf'): void {
-  const { W, H, tall, tap } = size, n = players - 1;
+export function updateLayout({ mode, me, seats }: Pick<TableView, 'mode' | 'me' | 'seats'>): void {
+  const { W, H, tall, tap } = size, watch = me < 0, n = seats.length - (watch ? 0 : 1);
   const per = Math.min(n, Math.floor(W / 84)), rows = Math.ceil(n / per);
   const flat = mode !== 'scheisskopf', oppH = flat ? 50 : 72; // nur bei Scheißkopf liegen Karten vor den Gegnern
   layout.opp = [{ x: 0, y: 0 }];
@@ -30,6 +30,7 @@ export function updateLayout(players: number, mode: Mode = 'scheisskopf'): void 
   if (flat) {
     layout.hand = { l: 8, r: tall ? W - 8 : W - 94, y: H - 38 };
     layout.rail = H - 80; layout.msgY = H - (tall ? 94 : 96); layout.buttonY = tall ? H - 102 - tap : H - 34;
+    if (watch) clearRail();
     if (mode === 'arschloch') {
       // Kein Nachziehstapel: Der Stich liegt in der Mitte, ausgeteilt wird von dort
       layout.pile = { x: Math.round(W / 2), y: Math.round((6 + rows * oppH + (tall ? layout.buttonY - 2 : layout.msgY)) / 2) };
@@ -52,8 +53,17 @@ export function updateLayout(players: number, mode: Mode = 'scheisskopf'): void 
     layout.hand = { l: 64 + 2 * step, r: W - 94, y: H - 38 };
     layout.msgY = bottom = H - 96; layout.buttonY = H - 34; layout.rail = H - 80;
   }
+  if (watch) { clearRail(); bottom = tall ? layout.buttonY - 2 : layout.msgY; }
   layout.pile = { x: Math.round(W / 2) + 18, y: Math.round((6 + rows * 72 + bottom) / 2) - 5 };
   layout.draw = { x: layout.pile.x - (W > 400 ? 150 : 104), y: layout.pile.y, s: 1 };
+}
+
+/** Zuschauer haben keine Karten: Die Ablage fällt weg, der Tisch reicht bis unten */
+function clearRail(): void {
+  const { W, H, tall, tap } = size;
+  layout.rail = H; layout.hand = { l: 0, r: W, y: H };
+  layout.buttonY = tall ? H - 8 - tap : H;
+  layout.msgY = tall ? layout.buttonY - 18 : H - 20;
 }
 
 /** Durak: Mitte der i-ten Angriffskarte. Die Karte, die sie schlägt, liegt etwas rechts darunter. */
