@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"scheisskopf/durak"
 	"scheisskopf/game"
 )
 
@@ -23,22 +24,26 @@ type reveal struct {
 
 // view ist der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0.
 type view struct {
-	Me         int         `json:"me"`
-	Seats      []Seat      `json:"seats"`
-	Status     string      `json:"status"`
-	Votes      []*int      `json:"votes"`
-	Game       *game.State `json:"game"`
-	StartRanks []int       `json:"startRanks"`
-	Reveal     *reveal     `json:"reveal"`
+	Mode       string       `json:"mode"`
+	Me         int          `json:"me"`
+	Seats      []Seat       `json:"seats"`
+	Status     string       `json:"status"`
+	Votes      []*int       `json:"votes"`
+	Game       *game.State  `json:"game"`
+	Durak      *durak.State `json:"durak"`
+	StartRanks []int        `json:"startRanks"`
+	Reveal     *reveal      `json:"reveal"`
 }
 
 // table ist eine laufende Partie: besitzt den Spielstand, steuert Bots und Tempo.
 // Gegenstück zu src/shared/session.ts. Alle Aufrufe laufen unter der Sperre des Hubs.
 type table struct {
+	mode   string
 	seats  []Seat
 	status string // vote, game, end
 	votes  []*int
-	game   *game.State
+	game   *game.State  // nur bei Scheißkopf
+	durak  *durak.State // nur bei Durak
 	reveal *reveal
 	rng    *rand.Rand
 	// after führt fn später unter der Sperre aus, solange der Tisch besteht
@@ -54,6 +59,10 @@ func ms(n float64) time.Duration { return time.Duration(n * float64(time.Millise
 func (t *table) between(a, b float64) time.Duration { return ms(a + t.rng.Float64()*(b-a)) }
 
 func (t *table) start() {
+	if t.mode == modeDurak {
+		t.dealDurak()
+		return
+	}
 	t.votes = make([]*int, len(t.seats))
 	if d := game.DecksFor(len(t.seats)); d > 0 {
 		t.deal(d)
@@ -142,6 +151,9 @@ func (t *table) botsStart() {
 
 // act prüft eine Aktion und führt sie aus. Unerlaubtes ändert nichts.
 func (t *table) act(seat int, a game.Action) error {
+	if t.mode == modeDurak {
+		return t.actDurak(seat, a)
+	}
 	if a.Type == "vote" {
 		return t.vote(seat, a.Decks)
 	}
@@ -204,6 +216,10 @@ func (t *table) setBot(seat int, on bool) {
 	if !on {
 		return
 	}
+	if t.mode == modeDurak {
+		t.nextDurak(0)
+		return
+	}
 	if t.status == "vote" && t.votes[seat] == nil {
 		t.botVote(seat, ms(700))
 	} else if t.status == "game" {
@@ -214,15 +230,25 @@ func (t *table) setBot(seat int, on bool) {
 // pace: Sind alle Menschen fertig, spielen die Bots schneller zu Ende.
 func (t *table) pace() float64 {
 	for i, s := range t.seats {
-		if !s.Bot && !t.game.Players[i].Done {
+		if !s.Bot && !t.done(i) {
 			return 1
 		}
 	}
 	return 0.35
 }
 
+func (t *table) done(seat int) bool {
+	if t.mode == modeDurak {
+		return t.durak.Players[seat].Done
+	}
+	return t.game.Players[seat].Done
+}
+
 func (t *table) viewFor(seat int) view {
-	v := view{Me: seat, Seats: t.seats, Status: t.status, Votes: t.votes, StartRanks: []int{}, Reveal: t.reveal}
+	v := view{Mode: t.mode, Me: seat, Seats: t.seats, Status: t.status, Votes: t.votes, StartRanks: []int{}, Reveal: t.reveal}
+	if t.durak != nil {
+		v.Durak = t.durak.Masked(seat)
+	}
 	if t.game != nil {
 		v.Game = t.game.Masked(seat)
 		if t.game.Phase == game.Start {

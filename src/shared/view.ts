@@ -1,7 +1,7 @@
 import { type Card, HIDDEN } from './cards.ts';
 import type { GameState } from './state.ts';
 
-const mask = (c: Card): Card => ({ id: c.id, r: HIDDEN, s: 0 });
+export const mask = (c: Card): Card => ({ id: c.id, r: HIDDEN, s: 0 });
 
 /** Kopie des Spielstands, in der alles verdeckt ist, was `viewer` nicht sehen darf. */
 export function maskState(g: GameState, viewer: number): GameState {

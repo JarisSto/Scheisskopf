@@ -1,6 +1,7 @@
 package lobby
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -51,6 +52,7 @@ type request struct {
 	Name   string          `json:"name"`
 	Token  string          `json:"token"`
 	Max    int             `json:"max"`
+	Mode   string          `json:"mode"`
 	Seat   int             `json:"seat"`
 	Action json.RawMessage `json:"action"`
 }
@@ -139,7 +141,9 @@ func (h *Hub) dispatch(c *client, req request) error {
 	}
 	switch req.Type {
 	case "host":
-		return h.host(p, req.Max)
+		return h.host(p, req.Max, cmp.Or(req.Mode, modeScheisskopf))
+	case "mode":
+		return h.setMode(p, req.Mode)
 	case "join":
 		return h.join(p, req.Name)
 	case "leave":

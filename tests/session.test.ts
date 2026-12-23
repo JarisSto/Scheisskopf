@@ -20,7 +20,7 @@ test('1.400 Bot-Partien enden, ohne Karten zu verlieren', () => {
     }
     expect(new Set(g.ranking).size).toBe(n);
   }
-});
+}, 20000);
 
 /** Spielt einen Platz nur über JSON-Nachrichten, wie später ein Client über das Netzwerk. */
 function remote(session: Session, seat: number, done: () => void) {

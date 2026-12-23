@@ -78,10 +78,13 @@ function court(q: Ctx, r: number): void {
   }
 }
 
+/** special: Sonderkarten von Scheißkopf in Farbe. plain: alle Karten normal. trump: normal auf goldenem Grund */
+export type FaceStyle = 'special' | 'plain' | 'trump';
+
 const cache: Record<string, Faces> = {};
-export function face(c: Card): Faces {
-  const key = c.r + '_' + c.s; if (cache[key]) return cache[key];
-  const sp = SPECIALS[c.r], bg = sp ? sp.bg : C.cream, joker = c.r === JOKER;
+export function face(c: Card, style: FaceStyle = 'special'): Faces {
+  const key = c.r + '_' + c.s + style; if (cache[key]) return cache[key];
+  const sp = style === 'special' ? SPECIALS[c.r] : undefined, bg = sp ? sp.bg : style === 'trump' ? '#f3cf7c' : C.cream, joker = c.r === JOKER;
   const suitCol = c.s < 2 ? C.red : C.ink, fg = sp ? sp.fg : suitCol;
   const big = tex(48, 64, q => {
     plate(q, 48, 64, bg, 2);
@@ -96,7 +99,7 @@ export function face(c: Card): Faces {
     else if (c.r >= 11 && c.r <= 13) court(q, c.r);
     else {
       const k = c.r === 14 ? 4 : 3, name = SUITS[c.s]!, x = Math.round(28 - 3.5 * k), y = Math.round(41 - 3.5 * k);
-      art(q, name, x + 1, y + 2, k, C.sand);
+      art(q, name, x + 1, y + 2, k, style === 'trump' ? C.amber : C.sand);
       art(q, name, x, y, k, fg);
       // Glanzpunkt auf dem Symbol
       const gx = x + (ART[name][2]!.indexOf('X') + 1) * k, gy = y + 2 * k;

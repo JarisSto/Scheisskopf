@@ -3,6 +3,10 @@
  * So bleiben beide Regelwerke gleich. Nach Regeländerungen: bun run traces
  */
 import { botStart, botSwap, botTurn } from '../src/shared/bot.ts';
+import { durakBot } from '../src/shared/durak/bot.ts';
+import { applyDurak, createDurak, finishBout } from '../src/shared/durak/game.ts';
+import { actors } from '../src/shared/durak/rules.ts';
+import { maskDurak } from '../src/shared/durak/view.ts';
 import { applyAction, createGame } from '../src/shared/game.ts';
 import type { GameAction } from '../src/shared/protocol.ts';
 import { startRanks } from '../src/shared/rules.ts';
@@ -20,4 +24,16 @@ for (let n = 2; n <= 8; n++) for (let i = 0; i < 4; i++) {
   games.push({ start, steps, end: g });
 }
 await Bun.write('server/game/testdata/traces.json', JSON.stringify(games));
-console.log(`${games.length} Partien geschrieben`);
+
+const durak = [];
+for (let n = 2; n <= 6; n++) for (let i = 0; i < 5; i++) {
+  const g = createDurak(n, seeded(n * 100 + i)), start = structuredClone(g), steps: unknown[] = [];
+  while (g.phase === 'play') {
+    const seat = actors(g)[0] ?? -1; // -1 = Angriff abrechnen
+    const action = seat < 0 ? null : durakBot(maskDurak(g, seat), seat);
+    steps.push({ seat, action, event: action ? applyDurak(g, seat, action) : finishBout(g) });
+  }
+  durak.push({ start, steps, end: g });
+}
+await Bun.write('server/durak/testdata/traces.json', JSON.stringify(durak));
+console.log(`${games.length} Partien Scheißkopf und ${durak.length} Partien Durak geschrieben`);

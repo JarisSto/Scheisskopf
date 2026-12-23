@@ -1,6 +1,6 @@
 /** Reaktionen auf Ereignisse vom Tisch: Ton, Partikel, Einblendungen, Sprüche. */
 import { type Card, JOKER } from '../../shared/cards.ts';
-import type { TableEvent, TableView } from '../../shared/protocol.ts';
+import type { DurakEvent, TableEvent, TableView } from '../../shared/protocol.ts';
 import { app, calm, nameOf } from '../app.ts';
 import { announce, play, type Special } from '../audio.ts';
 import { art, type ArtName } from '../render/art.ts';
@@ -45,11 +45,11 @@ export function resetEffects(): void { particles = []; banner = null; flash = nu
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!;
-const shout = (s: string, col: string, big = false) => { if (settings.shouts) banner = { s, col, t: app.now, big }; };
+export const shout = (s: string, col: string, big = false) => { if (settings.shouts) banner = { s, col, t: app.now, big }; };
 const add = (p: Omit<Particle, 'max' | 'g'> & { g?: number }) => { if (settings.effects) particles.push({ g: 260, ...p, max: p.life }); };
 const blink = (col: string, a: number) => { if (!calm && settings.effects) flash = { col, a }; };
-const wave = (col: string, reach: number) => { if (settings.effects) startWave(col, reach); };
-const rattle = (strength: number) => { if (!calm && settings.effects) shake = strength; };
+export const wave = (col: string, reach: number) => { if (settings.effects) startWave(col, reach); };
+export const rattle = (strength: number) => { if (!calm && settings.effects) shake = strength; };
 
 function burst(x: number, y: number, n: number, cols: string[], v = 130): void {
   for (let i = 0; i < n; i++) {
@@ -64,7 +64,7 @@ function embers(x: number, y: number, n: number): void {
 }
 
 /** Kleine Symbole, die aus dem Stapel springen */
-function icons(name: ArtName, x: number, y: number, col: string, n: number, dir: [number, number], g = 60): void {
+export function icons(name: ArtName, x: number, y: number, col: string, n: number, dir: [number, number], g = 60): void {
   if (calm) return;
   for (let i = 0; i < n; i++) add({ x: x + rnd(-26, 26), y: y + rnd(-22, 22), vx: dir[0] + rnd(-25, 25), vy: dir[1] + rnd(-25, 25), g, life: rnd(0.6, 1), col, s: 1, art: name });
 }
@@ -75,14 +75,31 @@ function rain(n: number, cols: string[], name?: ArtName): void {
   for (let i = 0; i < n; i++) add({ x: rnd(0, size.W), y: rnd(-size.H * 0.9, -10), vx: rnd(-10, 10), vy: rnd(50, 110), g: name ? 90 : 14, life: rnd(3.5, 6), col: pick(cols), s: pick([2, 3, 3]), art: name, flutter: name ? undefined : rnd(2, 6) });
 }
 
-const dust = (x: number, y: number) => { for (const d of [-1, 1]) for (let i = 0; i < 4; i++) add({ x: x + d * 24, y: y + rnd(-10, 30), vx: d * rnd(15, 55), vy: rnd(-14, 4), g: 0, life: rnd(0.2, 0.45), col: C.sand, s: pick([1, 2]) }); };
+export const dust = (x: number, y: number) => { for (const d of [-1, 1]) for (let i = 0; i < 4; i++) add({ x: x + d * 24, y: y + rnd(-10, 30), vx: d * rnd(15, 55), vy: rnd(-14, 4), g: 0, life: rnd(0.2, 0.45), col: C.sand, s: pick([1, 2]) }); };
 
-const layCards = (cards: Pick<Card[], 'length'>) => play(cards.length > 1 ? 'karten-legen-mehrere' : 'karte-legen');
+export const layCards = (count: number) => play(count > 1 ? 'karten-legen-mehrere' : 'karte-legen');
 
-export function playEvent(e: TableEvent, view: TableView): void {
+export const feel = (seat: number, m: number) => { moods.set(seat, { m, until: app.now + 2.5 }); };
+export const say = (view: TableView, seat: number, lines: string[], chance = 1) => { if (settings.shouts && view.seats[seat]!.bot && Math.random() < chance) bubbles.set(seat, { s: pick(lines), until: app.now + 1.9 }); };
+
+/** Jemand nimmt auf: Die Karten fliegen nacheinander in seine Hand */
+export function pickedUp(view: TableView, seat: number, hand: readonly Card[]): void {
+  play('aufnehmen'); feel(seat, -1);
+  shout(seat === view.me ? 'Du nimmst auf' : `${nameOf(view, seat)} nimmt auf`, C.teal);
+  hand.forEach((c, i) => { const v = app.cards.get(c.id); if (v) v.delay = Math.max(v.delay, app.now + (i % 12) * 0.025); });
+}
+
+/** Jemand ist seine letzte Karte los. Ist die Partie damit vorbei, kommt gleich der Schlusston. */
+export function celebrate(view: TableView, seat: number, first: boolean, over: boolean): void {
+  const me = seat === view.me;
+  if (!over) play(me ? 'du-bist-fertig' : 'gegner-fertig', 0.4);
+  feel(seat, 1);
+  if (me) { shout('Du bist fertig!', C.leaf, true); burst(size.W / 2, size.H - 60, 80, [C.leaf, C.amber, C.cream], 200); rain(60, [C.leaf, C.amber, C.cream]); }
+  else { shout(`${nameOf(view, seat)} ist fertig`, C.leaf); say(view, seat, [first ? 'Gewonnen!' : 'Puh, raus!']); }
+}
+
+export function playEvent(e: Exclude<TableEvent, DurakEvent>, view: TableView): void {
   const { x, y } = layout.pile;
-  const feel = (seat: number, m: number) => { moods.set(seat, { m, until: app.now + 2.5 }); };
-  const say = (seat: number, lines: string[], chance = 1) => { if (settings.shouts && view.seats[seat]!.bot && Math.random() < chance) bubbles.set(seat, { s: pick(lines), until: app.now + 1.9 }); };
 
   switch (e.type) {
     case 'vote': play('abstimmung'); return;
@@ -90,23 +107,23 @@ export function playEvent(e: TableEvent, view: TableView): void {
     case 'reveal': {
       const { seat, cards } = view.reveal!;
       revealed = true;
-      if (view.game!.players[seat]!.hidden.some(c => c?.id === cards[0]!.id)) play('aufdecken'); else layCards(cards);
+      if (view.game!.players[seat]!.hidden.some(c => c?.id === cards[0]!.id)) play('aufdecken'); else layCards(cards.length);
       return;
     }
     case 'swap': if (e.seat === view.me) play('tauschen'); return;
-    case 'end':
+    case 'end': {
+      const { loser, ranking } = (view.durak ?? view.game)!;
       banner = null;
-      if (view.game!.loser === view.me) { play('scheisskopf'); rain(45, [C.copper], 'head'); }
-      else { play(view.game!.ranking[0] === view.me ? 'gewonnen' : 'davongekommen'); rain(130, [C.amber, C.red, C.teal, C.leaf, C.cream, C.blue]); }
+      if (loser === view.me) { play('scheisskopf'); rain(45, [C.copper], 'head'); }
+      else { play(ranking[0] === view.me && loser >= 0 ? 'gewonnen' : 'davongekommen'); rain(130, [C.amber, C.red, C.teal, C.leaf, C.cream, C.blue]); }
       return;
+    }
     case 'take': {
-      revealed = false; play('aufnehmen'); feel(e.seat, -1); say(e.seat, ['Mist!', 'Och nö!', 'Na toll.', 'Sauerei!'], 0.8);
-      shout(e.seat === view.me ? 'Du nimmst auf' : `${nameOf(view, e.seat)} nimmt auf`, C.teal);
-      view.game!.players[e.seat]!.hand.forEach((c, i) => { const v = app.cards.get(c.id); if (v) v.delay = Math.max(v.delay, app.now + (i % 12) * 0.025); });
+      revealed = false; pickedUp(view, e.seat, view.game!.players[e.seat]!.hand); say(view, e.seat, ['Mist!', 'Och nö!', 'Na toll.', 'Sauerei!'], 0.8);
       return;
     }
     case 'play': {
-      if (!revealed) layCards({ length: e.count });
+      if (!revealed) layCards(e.count);
       revealed = false;
       const special = e.bomb ? 'bombe' : SPECIAL_SOUND[e.r];
       // Eine 8 ohne Aussetzer (letzte Karte der Partie) wird nicht angesagt
@@ -115,11 +132,11 @@ export function playEvent(e: TableEvent, view: TableView): void {
         shout('Bombe!', C.red, true); burst(x, y, 110, [C.red, C.amber, C.cream, C.copper], 260); embers(x, y, 50);
         for (const c of view.game!.out) { const v = app.cards.get(c.id); if (v && !v.burning) v.blast = true; }
         wave(C.amber, size.W * 0.7); blink(C.cream, 0.7);
-        rattle(9); feel(e.seat, 1); say(e.seat, ['Bumm!', 'Peng!']);
+        rattle(9); feel(e.seat, 1); say(view, e.seat, ['Bumm!', 'Peng!']);
       } else if (e.burn) {
-        shout('Stapel weg!', C.amber, true); embers(x, y, 90); wave(C.copper, 170); feel(e.seat, 1); say(e.seat, ['Weg damit!', 'Nochmal ich!'], 0.6);
+        shout('Stapel weg!', C.amber, true); embers(x, y, 90); wave(C.copper, 170); feel(e.seat, 1); say(view, e.seat, ['Weg damit!', 'Nochmal ich!'], 0.6);
       } else if (e.r === JOKER) {
-        shout('Joker!', C.red, true); rattle(4); wave(C.red, 260); icons('head', x - 8, y - 8, C.copper, 9, [0, -90], 260); feel(e.seat, 1); say(e.seat, ['Nimm das!', 'Für dich!']);
+        shout('Joker!', C.red, true); rattle(4); wave(C.red, 260); icons('head', x - 8, y - 8, C.copper, 9, [0, -90], 260); feel(e.seat, 1); say(view, e.seat, ['Nimm das!', 'Für dich!']);
       } else {
         dust(x, y);
         if (e.r === 2) icons('fresh', x, y, C.teal, 4, [0, -50], 0);
@@ -130,13 +147,7 @@ export function playEvent(e: TableEvent, view: TableView): void {
 
       for (const s of e.skipped) { skips.set(s, app.now + 1.7); feel(s, -1); }
       if (e.skipped.length) shout(e.skipped.includes(view.me) ? 'Du setzt aus!' : 'Aussetzen!', C.skin, e.skipped.includes(view.me));
-      if (e.done) {
-        // Ist die Partie damit vorbei, kommt gleich der Schlusston
-        if (view.game!.phase !== 'over') play(e.seat === view.me ? 'du-bist-fertig' : 'gegner-fertig', 0.4);
-        feel(e.seat, 1);
-        if (e.seat === view.me) { shout('Du bist fertig!', C.leaf, true); burst(size.W / 2, size.H - 60, 80, [C.leaf, C.amber, C.cream], 200); rain(60, [C.leaf, C.amber, C.cream]); }
-        else { shout(`${nameOf(view, e.seat)} ist fertig`, C.leaf); say(e.seat, [view.game!.ranking[0] === e.seat ? 'Gewonnen!' : 'Puh, raus!']); }
-      }
+      if (e.done) celebrate(view, e.seat, view.game!.ranking[0] === e.seat, view.game!.phase === 'over');
     }
   }
 }

@@ -3,7 +3,10 @@
  * damit es später unverändert über einen WebSocket laufen kann.
  */
 import type { Card } from './cards.ts';
+import type { DurakState } from './durak/state.ts';
 import type { GameState } from './state.ts';
+
+export type Mode = 'scheisskopf' | 'durak';
 
 export interface Seat {
   name: string;
@@ -19,7 +22,16 @@ export type GameAction =
   | { type: 'take' }
   | { type: 'swap'; card: number; slot: number };
 
-export type Action = GameAction | { type: 'vote'; decks: 1 | 2 };
+export type DurakAction =
+  /** Angreifen oder nachlegen */
+  | { type: 'attack'; cards: number[] }
+  /** Angriff an Stelle `slot` schlagen */
+  | { type: 'defend'; card: number; slot: number }
+  | { type: 'take' }
+  /** Nichts mehr nachlegen */
+  | { type: 'pass' };
+
+export type Action = GameAction | DurakAction | { type: 'vote'; decks: 1 | 2 };
 
 // ---- Tisch -> Client ----
 export type GameEvent =
@@ -27,8 +39,19 @@ export type GameEvent =
   | { type: 'take'; seat: number; count: number }
   | { type: 'play'; seat: number; r: number; count: number; bomb: boolean; burn: boolean; skipped: number[]; done: boolean };
 
+export type DurakEvent =
+  | { type: 'attack'; seat: number; count: number; first: boolean; done: boolean }
+  /** trump: mit Trumpf auf eine andere Farbe geschlagen */
+  | { type: 'defend'; seat: number; trump: boolean; done: boolean }
+  /** Der Verteidiger gibt auf, die Nachbarn dürfen noch dazulegen */
+  | { type: 'giveUp'; seat: number }
+  | { type: 'pass'; seat: number }
+  /** Angriff vorbei, seat = Verteidiger: alles geschlagen oder alles aufgenommen */
+  | { type: 'beaten' | 'pickUp'; seat: number; count: number; finished: number[] };
+
 export type TableEvent =
   | GameEvent
+  | DurakEvent
   | { type: 'vote'; seat: number }
   | { type: 'deal' }
   /** Karten liegen kurz sichtbar auf dem Stapel, bevor der Zug ausgewertet wird */
@@ -39,11 +62,15 @@ export interface Reveal { seat: number; cards: Card[] }
 
 /** Der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0. */
 export interface TableView {
+  mode: Mode;
   me: number;
   seats: Seat[];
   status: 'vote' | 'game' | 'end';
   votes: (1 | 2 | null)[];
+  /** Spielstand bei Scheißkopf */
   game: GameState | null;
+  /** Spielstand bei Durak */
+  durak: DurakState | null;
   startRanks: number[];
   reveal: Reveal | null;
 }
@@ -57,6 +84,7 @@ export type ServerMessage =
 export interface RoomSeat extends Seat { online: boolean }
 
 export interface RoomInfo {
+  mode: Mode;
   me: number;
   host: number;
   max: number;
@@ -67,7 +95,8 @@ export interface RoomInfo {
 export type OnlineRequest =
   /** Das Token kennt nur dieser Browser. Damit findet man nach einem Abbruch auf seinen Platz zurück. */
   | { type: 'hello'; name: string; token: string }
-  | { type: 'host'; max: number }
+  | { type: 'host'; max: number; mode: Mode }
+  | { type: 'mode'; mode: Mode }
   | { type: 'join'; name: string }
   | { type: 'leave' | 'addBot' | 'start' | 'lobby' }
   | { type: 'remove'; seat: number }
