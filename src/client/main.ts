@@ -85,5 +85,8 @@ initInput();
 initOnline();
 requestAnimationFrame(frame);
 
+// Offline spielen und Mitteilungen. Den Service Worker erzeugt erst der Build, über http gibt es ihn nur auf localhost.
+if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(e => console.warn('Kein Offline-Betrieb', e));
+
 // Zugriff aus der Browserkonsole beim Entwickeln
 if (process.env.NODE_ENV !== 'production') Object.assign(window, { SK: { app, size, layout, table, durakTable, arschlochTable } });

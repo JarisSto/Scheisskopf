@@ -3,6 +3,7 @@
  * Der Name liegt im localStorage, dazu ein zufälliges Token als Ausweis für den eigenen Platz.
  */
 import type { OnlineMessage, OnlineRequest, RoomInfo, ServerMessage } from '../../shared/protocol.ts';
+import { clearNotifications, pushServer } from './push.ts';
 
 export const NAME_MAX = 12;
 const KEY = { name: 'sk.name', token: 'sk.token', room: 'sk.room' };
@@ -98,6 +99,7 @@ function setRoom(room: RoomInfo | null): void {
 
 function drop(): void {
   const old = socket;
+  pushServer(null);
   socket = null; known = null; pending = null; greeting = false; online.busy = false;
   old?.close();
 }
@@ -109,6 +111,11 @@ function connect(): void {
   ws.onmessage = e => { if (socket === ws) receive(JSON.parse(e.data as string) as OnlineMessage); };
   ws.onclose = () => { if (socket === ws) lost(); };
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (known !== null && socket?.readyState === WebSocket.OPEN) transmit({ type: 'away', on: document.hidden });
+  if (!document.hidden) void clearNotifications();
+});
 
 async function greet(): Promise<void> {
   const ws = socket, id = await identity();
@@ -130,6 +137,8 @@ function receive(msg: OnlineMessage): void {
     case 'welcome':
       known = msg.name; tries = 0;
       if (ownsName || msg.name === online.name.trim()) setName(msg.name);
+      if (document.hidden) transmit({ type: 'away', on: true });
+      pushServer({ key: msg.pushKey, send: transmit });
       return;
     case 'room': {
       const first = greeting, next = pending, had = online.room;

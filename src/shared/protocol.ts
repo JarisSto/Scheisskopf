@@ -123,11 +123,15 @@ export type OnlineRequest =
   | { type: 'join'; name: string }
   | { type: 'leave' | 'addBot' | 'start' | 'lobby' }
   | { type: 'remove'; seat: number }
+  /** App nicht zu sehen: Statt Ton und Bild gibt es Mitteilungen */
+  | { type: 'away'; on: boolean }
+  /** Adresse für Mitteilungen, null = keine mehr */
+  | { type: 'push'; sub: PushSubscriptionJSON | null }
   | { type: 'action'; action: Action };
 
 export type OnlineMessage =
   | ServerMessage
-  | { type: 'welcome'; name: string }
+  | { type: 'welcome'; name: string; pushKey: string }
   | { type: 'room'; room: RoomInfo | null }
   /** Derselbe Spieler hat sich woanders angemeldet */
   | { type: 'replaced' };
