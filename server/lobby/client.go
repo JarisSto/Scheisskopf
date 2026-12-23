@@ -1,11 +1,13 @@
 package lobby
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
 	"time"
 
+	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/coder/websocket"
 
 	"scheisskopf/game"
@@ -22,6 +24,8 @@ type client struct {
 	out  chan []byte
 	stop context.CancelFunc
 	p    *player // nil bis zum hello
+	// origin: Adresse des Spiels aus Sicht des Browsers
+	origin string
 }
 
 // send stellt eine Nachricht in die Warteschlange. Wer nicht hinterherkommt, fliegt raus und verbindet sich neu.
@@ -47,12 +51,15 @@ func (c *client) close() {
 }
 
 type request struct {
-	Type   string          `json:"type"`
-	Name   string          `json:"name"`
-	Token  string          `json:"token"`
-	Max    int             `json:"max"`
-	Seat   int             `json:"seat"`
-	Action json.RawMessage `json:"action"`
+	Type   string                `json:"type"`
+	Name   string                `json:"name"`
+	Token  string                `json:"token"`
+	Max    int                   `json:"max"`
+	Mode   string                `json:"mode"`
+	Seat   int                   `json:"seat"`
+	Action json.RawMessage       `json:"action"`
+	On     bool                  `json:"on"`
+	Sub    *webpush.Subscription `json:"sub"`
 }
 
 // ServeHTTP nimmt eine WebSocket-Verbindung an und liest, bis sie endet.
@@ -65,7 +72,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(maxMessage)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	c := &client{out: make(chan []byte, 128), stop: cancel}
+	c := &client{out: make(chan []byte, 128), stop: cancel, origin: "https://" + r.Host}
 	go c.write(ctx, ws)
 	defer func() {
 		h.mu.Lock()
@@ -139,7 +146,9 @@ func (h *Hub) dispatch(c *client, req request) error {
 	}
 	switch req.Type {
 	case "host":
-		return h.host(p, req.Max)
+		return h.host(p, req.Max, cmp.Or(req.Mode, modeScheisskopf))
+	case "mode":
+		return h.setMode(p, req.Mode)
 	case "join":
 		return h.join(p, req.Name)
 	case "leave":
@@ -153,6 +162,15 @@ func (h *Hub) dispatch(c *client, req request) error {
 		return h.start(p)
 	case "lobby":
 		return h.toLobby(p)
+	case "away":
+		p.away = req.On
+		return nil
+	case "push":
+		if req.Sub != nil && !validSub(req.Sub) {
+			return errNotNow
+		}
+		p.sub = req.Sub
+		return nil
 	case "action":
 		if p.room == nil || p.room.table == nil {
 			return errNotNow

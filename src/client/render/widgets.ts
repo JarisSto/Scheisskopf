@@ -23,7 +23,7 @@ export function box(x: number, y: number, w: number, h: number, fill: string, li
 
 const LIGHT: ReadonlySet<string> = new Set([C.amber, C.leaf, C.teal, C.sand, C.skin]);
 
-export function button(x: number, y: number, w: number, h: number, label: string, fn: () => void, { on = true, main = false, col = C.amber as string, icon = null as ArtName | null } = {}): void {
+export function button(x: number, y: number, w: number, h: number, label: string, fn: () => void, { on = true, main = false, col = C.amber as string, icon = null as ArtName | null, /** Schrift nie vergrößern, damit Knöpfe einer Reihe gleich aussehen */ small = false } = {}): void {
   const b = { x: Math.round(x), y: Math.round(y), w, h, fn, on, main };
   buttons.push(b);
   const hot = on && inside(b), light = LIGHT.has(col), dy = hot ? 1 : 0;
@@ -32,9 +32,16 @@ export function button(x: number, y: number, w: number, h: number, label: string
   box(b.x, b.y + dy, w, h, base);
   ui.fillStyle = shade(base, on ? 0.35 : 0.1); ui.fillRect(b.x + 2, b.y + dy + 1, w - 4, 1);
   ui.fillStyle = shade(base, -0.25); ui.fillRect(b.x + 1, b.y + dy + h - 3, w - 2, 2);
-  if (icon) { const a = ART[icon]; art(ui, icon, b.x + Math.round((w - a[0]!.length) / 2), b.y + dy + Math.round((h - 1 - a.length) / 2), 1, light ? C.ink : C.cream); return; }
-  const k = h >= 30 && w >= 100 && textW(label, 2) <= w - 12 ? 2 : 1;
+  if (icon) { const a = ART[icon], z = h >= 30 ? 2 : 1; art(ui, icon, b.x + Math.round((w - a[0]!.length * z) / 2), b.y + dy + Math.round((h - 1 - a.length * z) / 2), z, light ? C.ink : C.cream); return; }
+  const k = !small && h >= 30 && (w >= 80 || label.length === 1) && textW(label, 2) <= w - 12 ? 2 : 1;
   text(ui, label, b.x + w / 2, b.y + dy + Math.round((h - 1 - 7 * k) / 2), { k, a: 0.5, col: on ? (light ? C.ink : C.cream) : C.mauve });
+}
+
+/** Klickfläche ohne eigenes Bild, z. B. ein Kartenplatz. Rückgabe: Maus ist darüber. */
+export function hotspot(x: number, y: number, w: number, h: number, fn: () => void): boolean {
+  const b = { x, y, w, h, fn, on: true, main: false };
+  buttons.push(b);
+  return inside(b);
 }
 
 const fields = new Map<string, { el: HTMLInputElement; used: boolean }>();

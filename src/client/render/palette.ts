@@ -2,7 +2,7 @@
 export const C = {
   ink: '#14101f', plum: '#33243f', pine: '#16332f', green: '#2b6048', leaf: '#6ba05a', cream: '#f4e6c1',
   sand: '#cdb58a', amber: '#eda63a', copper: '#b8602a', brown: '#63302a', red: '#d03a40', wine: '#7a1f3d',
-  blue: '#3f6fa8', teal: '#8fc7c9', mauve: '#86748c', skin: '#e2a27c'
+  blue: '#3f6fa8', teal: '#8fc7c9', mauve: '#86748c', skin: '#e2a27c', lilac: '#b9a0e6'
 } as const;
 
 const cache = new Map<string, string>();

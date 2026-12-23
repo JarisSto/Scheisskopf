@@ -1,7 +1,8 @@
 import { JOKER } from '../../shared/cards.ts';
 import { canCombine, canSwap, effective, mustTake, source } from '../../shared/rules.ts';
+import type { TableView } from '../../shared/protocol.ts';
 import { app, calm, type Table } from '../app.ts';
-import { canLaySelection, laySelection, leave, openOverlay, send } from '../controller.ts';
+import { canLaySelection, lateCards, laySelection, leave, openOverlay, send } from '../controller.ts';
 import { online } from '../net/online.ts';
 import { rankName, SPECIALS } from '../render/cardFaces.ts';
 import { fit, text, textW } from '../render/font.ts';
@@ -14,16 +15,31 @@ import { bubbleOf, isSkipped, moodOf } from '../table/effects.ts';
 import { layout, relativeSeat } from '../table/layout.ts';
 
 export function drawHud(t: Table, hover: Hover | null): void {
-  t.g.players.forEach((_, seat) => { if (seat !== t.me) drawOpponent(t, seat); });
+  const { g, me, view } = t;
+  g.players.forEach((p, seat) => {
+    if (seat !== me) drawSeat(view, seat, { active: g.phase === 'play' && g.cur === seat, cards: p.hand.length, many: 5, place: p.done ? g.ranking.indexOf(seat) + 1 : 0 });
+  });
   drawPile(t);
   if (t.view.status !== 'game') return;
   drawMessage(message(t, hover));
   drawButtons(t);
 }
 
-function drawOpponent({ g, me, view }: Table, seat: number): void {
-  const o = layout.opp[relativeSeat(seat, me, g.players.length)]!, p = g.players[seat]!, info = view.seats[seat]!;
-  const x = o.x - 38, y = o.y, active = g.phase === 'play' && g.cur === seat;
+interface SeatInfo {
+  active: boolean;
+  cards: number;
+  /** Ab mehr Karten wird die Zahl hervorgehoben */
+  many: number;
+  /** Platzierung, 0 = spielt noch */
+  place: number;
+  /** Schild unter dem Namen */
+  badge?: { s: string; col: string } | null;
+}
+
+/** Namensschild eines Gegners mit Figur, Kartenzahl und Sprechblase */
+export function drawSeat(view: TableView, seat: number, { active, cards, many, place, badge }: SeatInfo): void {
+  const o = layout.opp[relativeSeat(seat, view.me, view.seats.length)]!, info = view.seats[seat]!;
+  const x = o.x - 38, y = o.y;
   const mood = moodOf(seat), pulse = calm || Math.sin(app.now * 7) > 0;
   // Namensschild, leuchtet beim Spieler am Zug
   box(x - 3, y - 3, 82, 30, active ? '#5a3a22' : '#1b1626', active ? (pulse ? C.amber : C.copper) : C.ink);
@@ -31,18 +47,19 @@ function drawOpponent({ g, me, view }: Table, seat: number): void {
   portrait(ui, x + shiver, y + hop, info.avatar, mood, (app.now + seat * 1.7) % 3.6 < 0.12);
   const away = online.room?.seats[seat]?.online === false;
   text(ui, fit(info.name, 48), x + 29, y + 2, { col: away ? C.mauve : active ? C.amber : C.cream, line: C.ink });
-  if (p.done) text(ui, `Platz ${g.ranking.indexOf(seat) + 1}`, x + 29, y + 13, { col: C.leaf, line: C.ink });
+  if (place) text(ui, `Platz ${place}`, x + 29, y + 13, { col: C.leaf, line: C.ink });
   else {
     box(x + 29, y + 12, 8, 11, C.copper); ui.fillStyle = C.amber; ui.fillRect(x + 32, y + 16, 2, 3);
-    text(ui, `×${p.hand.length}`, x + 40, y + 14, { col: p.hand.length > 5 ? C.skin : C.sand, line: C.ink });
+    text(ui, `×${cards}`, x + 40, y + 14, { col: cards > many ? C.skin : C.sand, line: C.ink });
   }
   if (isSkipped(seat)) { box(o.x - 32, y + 38, 64, 13, C.wine, C.cream); text(ui, 'Setzt aus', o.x, y + 41, { a: 0.5 }); }
+  if (badge) { box(x - 3, y + 28, 82, 12, badge.col); text(ui, badge.s, o.x, y + 30, { a: 0.5 }); }
   const bubble = bubbleOf(seat);
   if (bubble) {
-    const w = textW(bubble) + 10, bx = Math.max(2, Math.min(size.W - w - 2, x + 8));
-    box(bx, y + 28, w, 14, C.cream);
-    ui.fillStyle = C.cream; ui.fillRect(x + 12, y + 26, 3, 3);
-    text(ui, bubble, bx + 5, y + 32, { col: C.ink });
+    const w = textW(bubble) + 10, bx = Math.max(2, Math.min(size.W - w - 2, x + 8)), by = y + (badge ? 43 : 28);
+    box(bx, by, w, 14, C.cream);
+    ui.fillStyle = C.cream; ui.fillRect(x + 12, by - 2, 3, 3);
+    text(ui, bubble, bx + 5, by + 4, { col: C.ink });
   }
 }
 
@@ -70,9 +87,12 @@ function drawPile(t: Table): void {
   text(ui, s, pile.x, pile.y + 39, { a: 0.5, col: joker ? C.skin : C.cream });
 }
 
-function message({ g, me, player, myTurn }: Table, hover: Hover | null): { s: string; col: string } | null {
+export interface Message { s: string; col: string }
+
+function message({ g, me, player, myTurn }: Table, hover: Hover | null): Message | null {
   const hint = (s: string, col: string = C.amber) => ({ s, col });
   if (player.done) return hint(`Fertig auf Platz ${g.ranking.indexOf(me) + 1}, die anderen spielen weiter`, C.leaf);
+  if (lateCards().length) return hint(`Nochmal ${rankName(g.pile.at(-1)!.r)} gezogen! Schnell anklicken`);
   if (hover && hover.zone !== 'hidden' && SPECIALS[hover.r]) return hint(SPECIALS[hover.r]!.tip, C.cream);
   if (g.phase === 'start') {
     if (!canSwap(g, me)) return hint('Schnell, leg eine Startkarte!');
@@ -87,7 +107,7 @@ function message({ g, me, player, myTurn }: Table, hover: Hover | null): { s: st
   return hint('Du bist dran!');
 }
 
-function drawMessage(m: { s: string; col: string } | null): void {
+export function drawMessage(m: Message | null): void {
   if (!m) return;
   const { W, tall } = size, w = textW(m.s) + 10, mid = tall ? W / 2 : (layout.hand.l + layout.hand.r) / 2;
   const cx = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, mid));
@@ -96,16 +116,32 @@ function drawMessage(m: { s: string; col: string } | null): void {
 }
 
 function drawButtons({ g, me, player, myTurn }: Table): void {
-  const { W, H, tall, tap } = size, n = app.sel.length, y = layout.buttonY;
-  // Hochformat: eine Reihe mit fingergroßen Knöpfen über die ganze Breite
-  const side = 46, gear = 34, left = 2 * 5 + side + gear + 4, w = tall ? Math.min(180, W - left - side - 10) : 84, h = tall ? tap : 26;
-  const x = tall ? Math.max(left, Math.round((W - w) / 2)) : W - 90;
-  if (myTurn && mustTake(g, me)) button(x, y, w, h, 'Aufnehmen', () => send({ type: 'take' }), { main: true, col: C.red });
-  else if (!player.done && source(g, me) !== 'hidden') button(x, y, w, h, n > 1 ? `${n}× legen` : 'Legen', laySelection, { on: canLaySelection(), main: true });
+  const n = app.sel.length;
+  if (myTurn && mustTake(g, me)) actionButton('Aufnehmen', () => send({ type: 'take' }), { main: true, col: C.red });
+  else if (!player.done && source(g, me) !== 'hidden') actionButton(n > 1 ? `${n}× legen` : 'Legen', laySelection, { on: canLaySelection(), main: true });
+  sideButtons();
+}
 
-  const sy = tall ? y : H - 56, sw = tall ? side : 40, sh = tall ? h : 16, plum = { col: C.plum };
+/** Hochformat: eine Reihe mit fingergroßen Knöpfen über die ganze Breite. Quer stehen sie rechts unten übereinander. */
+function buttonRow() {
+  const { W, H, tall, big, tap } = size;
+  const side = Math.max(46, Math.min(56, tap + 6)), gear = Math.max(34, Math.min(46, tap)), left = 2 * 5 + side + gear + 4;
+  const w = tall ? Math.min(180, W - left - side - 10) : 84, h = big ? tap : 26;
+  const x = tall ? Math.max(left, Math.round((W - w) / 2)) : W - 90, y = tall || !big ? layout.buttonY : H - h - 7;
+  return { side, gear, x, y, w, h };
+}
+
+/** Der große Knopf für den eigenen Zug */
+export function actionButton(label: string, fn: () => void, options: { on?: boolean; main?: boolean; col?: string }): void {
+  const { x, y, w, h } = buttonRow();
+  button(x, y, w, h, label, fn, options);
+}
+
+export function sideButtons(): void {
+  const { W, tall, big } = size, { side, gear, x, y, h } = buttonRow(), plum = { col: C.plum };
+  const sh = tall ? h : big ? h - 4 : 16, sy = tall ? y : y - sh - 6, sw = tall ? side : 40;
   button(tall ? 5 : x, sy, sw, sh, 'Menü', leave, plum);
   button(W - (tall ? side + 5 : 46), sy, sw, sh, 'Regeln', () => openOverlay('rules'), plum);
-  if (!tall) button(x, sy - 20, 84, 16, 'Einstellungen', () => openOverlay('settings'), plum);
+  if (!tall) button(x, sy - sh - 4, 84, sh, 'Einstellungen', () => openOverlay('settings'), plum);
   else button(5 + side + 4, sy, gear, sh, 'Einstellungen', () => openOverlay('settings'), { ...plum, icon: 'gear' });
 }

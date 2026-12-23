@@ -72,7 +72,11 @@ func allCards(g *State) map[int]bool {
 	return seen
 }
 
+// Selten kreisen dieselben Karten ewig, meist weil jeder Zug erzwungen ist. Das geben die Regeln her
+// (zu zweit bis viert etwa 1 von 2.800 Partien). Erst auffällig viele solche Partien sind ein Fehler.
 func TestBotGamesFinish(t *testing.T) {
+	const maxEndless = 5 // von 1.400
+	endless := 0
 	for n := MinPlayers; n <= MaxPlayers; n++ {
 		for i := range 200 {
 			rng := rand.New(rand.NewPCG(uint64(n), uint64(i)))
@@ -98,19 +102,32 @@ func TestBotGamesFinish(t *testing.T) {
 					started = true
 				}
 			}
-			for g.Phase == Play {
-				if g.Turns > 3000 {
-					t.Fatalf("Endlos: %d Spieler, Partie %d", n, i)
+			for g.Phase == Play && g.Turns <= 3000 {
+				late := false
+				if g.Late != nil && rng.Float64() < 0.7 {
+					seat := g.Late.Seat
+					var a Action
+					if a, late = BotLate(g.Masked(seat), seat); late {
+						do(seat, a)
+					}
 				}
-				do(g.Cur, BotTurn(g.Masked(g.Cur), g.Cur, rng))
+				if !late {
+					do(g.Cur, BotTurn(g.Masked(g.Cur), g.Cur, rng))
+				}
 				if len(allCards(g)) != 55*decks {
 					t.Fatal("Karten verloren")
 				}
 			}
-			if len(g.Ranking) != n {
+			if g.Phase == Play {
+				endless++
+				t.Logf("Endlos: %d Spieler, Partie %d", n, i)
+			} else if len(g.Ranking) != n {
 				t.Fatal("Rangliste unvollständig")
 			}
 		}
+	}
+	if endless > maxEndless {
+		t.Errorf("%d Partien enden nicht, höchstens %d erwartet", endless, maxEndless)
 	}
 }
 

@@ -1,8 +1,8 @@
 /** Zielposition jeder Karte aus dem Spielstand ableiten, dazu die Mausabfrage. */
-import { SPECIAL } from '../../shared/cards.ts';
+import { type Card, SPECIAL } from '../../shared/cards.ts';
 import { canCombine, canPlay, canSwap, source } from '../../shared/rules.ts';
 import { app, calm, table } from '../app.ts';
-import type { Zone } from '../controller.ts';
+import { lateCards, type Zone } from '../controller.ts';
 import { type Target, THICK } from '../render/cardView.ts';
 import { size, SLANT } from '../render/stage.ts';
 import { mouse } from '../render/widgets.ts';
@@ -12,24 +12,40 @@ import { type Pose, restPile } from './pile.ts';
 
 export interface Hover { id: number; r: number; zone: Zone; slot: number }
 
-const BACKSIDE = Math.PI;
+export const BACKSIDE = Math.PI;
 const sortKey = (r: number) => (SPECIAL.has(r) ? r + 20 : r);
-const set = (id: number, t: Target) => { const v = app.cards.get(id); if (v) v.target = t; };
+export const setTarget = (id: number, t: Target) => { const v = app.cards.get(id); if (v) v.target = t; };
 
 export function hoveredCard(): Hover | null {
   const t = table();
   if (!t || t.view.status !== 'game' || app.overlay) return null;
+  const { hand, hidden, open } = t.player, at = (zone: Zone) => (c: Card | null, slot: number) => ({ c, zone, slot });
+  return pickCard([...hand.map(at('hand')), ...hidden.map((c, i) => at('hidden')(open[i] ? null : c, i)), ...open.map(at('open'))]);
+}
+
+/** Oberste Karte unter der Maus */
+export function pickCard(cards: { c: Card | null; zone: Zone; slot: number }[]): Hover | null {
   let best: Hover | null = null, top = -1;
-  const test = (c: { id: number; r: number } | null, zone: Zone, slot: number) => {
+  for (const { c, zone, slot } of cards) {
     const p = c && app.cards.get(c.id)?.target;
-    if (!c || !p) return;
+    if (!c || !p) continue;
     const up = ((p.z ?? 0) + THICK) * SLANT, base = (p.baseY ?? p.y) - up;
     if (Math.abs(mouse.x - p.x) <= 24 && mouse.y >= Math.min(base, p.y - up) - 32 && mouse.y <= base + 32 && p.o > top) { best = { id: c.id, r: c.r, zone, slot }; top = p.o; }
-  };
-  t.player.hand.forEach((c, i) => test(c, 'hand', i));
-  t.player.hidden.forEach((c, i) => { if (!t.player.open[i]) test(c, 'hidden', i); });
-  t.player.open.forEach((c, i) => test(c, 'open', i));
+  }
   return best;
+}
+
+/** Eigene Handkarten als Reihe, die Karte unter der Maus hebt sich heraus */
+export function fanHand(hand: readonly Card[], hover: Hover | null, dim: (c: Card) => boolean): void {
+  const { l, r, y } = layout.hand, step = hand.length > 1 ? Math.min(50, (r - l - 48) / (hand.length - 1)) : 0;
+  // Die Nachbarn machen der Karte unter der Maus Platz
+  const hotAt = hand.findIndex(c => c.id === hover?.id), room = step < 50 ? 7 : 2;
+  hand.forEach((c, i) => {
+    const hot = i === hotAt, part = hotAt < 0 ? 0 : Math.sign(i - hotAt) * room;
+    const x = Math.round((l + r) / 2 + (i - (hand.length - 1) / 2) * step) + part;
+    const tilt = hot && !calm ? { rx: (mouse.y - y) * 0.006, ry: (mouse.x - x) * 0.012 } : {};
+    setTarget(c.id, { x, y: y - (app.sel.includes(c.id) ? 12 : hot ? 6 : 0), o: 400 + i, baseY: y, glow: app.sel.includes(c.id), dim: dim(c), ...tilt });
+  });
 }
 
 /** Höher wird kein Stapel, bei vielen Karten rücken sie enger zusammen */
@@ -57,14 +73,14 @@ export function updateTargets(hover: Hover | null): void {
   const deck = g.draw.length, thin = thickness(deck), every = Math.ceil(deck / 24);
   g.draw.forEach((c, i) => {
     const top = (deck - 1 - i) % every === 0, layers = Math.min(every, i + 1);
-    set(c.id, { x: draw.x, y: draw.y, z: (i + 1 - layers) * thin, th: layers * thin, ry: BACKSIDE, o: i, vis: top, shade: i < every ? 1 : 0 });
+    setTarget(c.id, { x: draw.x, y: draw.y, z: (i + 1 - layers) * thin, th: layers * thin, ry: BACKSIDE, o: i, vis: top, shade: i < every ? 1 : 0 });
   });
   const stack = [...g.pile, ...revealed];
   const th = thickness(stack.length), key = stack.map(c => c.id).join();
   if (key !== posesKey) { posesKey = key; pileIds = stack.map(c => c.id); poses = restPile(stack, th); }
   stack.forEach((c, i) => {
     const p = poses[i]!, depth = stack.length - 1 - i, shade = i === 0 ? 1 : Math.max(0, 1 - depth / 5);
-    set(c.id, { x: pile.x + p.x, y: pile.y - p.y, z: p.z, th, rx: Math.atan(p.sy), ry: -Math.atan(p.sx), rz: p.rz, o: 200 + i, shade, bounce: true });
+    setTarget(c.id, { x: pile.x + p.x, y: pile.y - p.y, z: p.z, th, rx: Math.atan(p.sy), ry: -Math.atan(p.sx), rz: p.rz, o: 200 + i, shade, bounce: true });
   });
   // Abgeräumte Karten verbrennen auf der Stelle, eine Bombe schleudert sie dabei weg
   for (const c of g.out) {
@@ -82,25 +98,18 @@ export function updateTargets(hover: Hover | null): void {
       const x = at.x + (k - 1) * at.step, hidden = p.hidden[k], open = p.open[k];
       if (hidden && !shown.has(hidden.id)) {
         const y = at.y - at.peek, hot = active && src === 'hidden' && hover?.id === hidden.id;
-        set(hidden.id, { x, y: y - (hot ? 5 : 0), s: at.s, ry: BACKSIDE, o: 300 + k * 2, baseY: y, dim: locked });
+        setTarget(hidden.id, { x, y: y - (hot ? 5 : 0), s: at.s, ry: BACKSIDE, o: 300 + k * 2, baseY: y, dim: locked });
       }
       if (open && !shown.has(open.id)) {
         const lift = mine && app.sel.includes(open.id) ? 10 : mine && hover?.id === open.id ? 4 : 0;
-        set(open.id, { x, y: at.y - lift, z: hidden ? THICK * at.s : 0, s: at.s, o: 301 + k * 2, baseY: at.y, glow: mine && app.sel.includes(open.id), dim: locked || (active && src === 'open' && !canPlay(g.pile, open.r)) });
+        setTarget(open.id, { x, y: at.y - lift, z: hidden ? THICK * at.s : 0, s: at.s, o: 301 + k * 2, baseY: at.y, glow: mine && app.sel.includes(open.id), dim: locked || (active && src === 'open' && !canPlay(g.pile, open.r)) });
       }
     }
     const hand = p.hand.filter(c => !shown.has(c.id));
-    if (!mine) { hand.forEach((c, i) => set(c.id, { x: opp.x - 22, y: opp.y + 14, s: 0.5, ry: BACKSIDE, o: 290 + (i % 5), hideRest: true })); return; }
+    if (!mine) { hand.forEach((c, i) => setTarget(c.id, { x: opp.x - 22, y: opp.y + 14, s: 0.5, ry: BACKSIDE, o: 290 + (i % 5), hideRest: true })); return; }
 
     hand.sort((a, b) => sortKey(a.r) - sortKey(b.r) || a.s - b.s);
-    const { l, r, y } = layout.hand, step = hand.length > 1 ? Math.min(50, (r - l - 48) / (hand.length - 1)) : 0;
-    // Die Nachbarn machen der Karte unter der Maus Platz
-    const hotAt = hand.findIndex(c => c.id === hover?.id), room = step < 50 ? 7 : 2;
-    hand.forEach((c, i) => {
-      const hot = i === hotAt, part = hotAt < 0 ? 0 : Math.sign(i - hotAt) * room;
-      const x = Math.round((l + r) / 2 + (i - (hand.length - 1) / 2) * step) + part;
-      const tilt = hot && !calm ? { rx: (mouse.y - y) * 0.006, ry: (mouse.x - x) * 0.012 } : {};
-      set(c.id, { x, y: y - (app.sel.includes(c.id) ? 12 : hot ? 6 : 0), o: 400 + i, baseY: y, glow: app.sel.includes(c.id), dim: active && !canPlay(g.pile, c.r), ...tilt });
-    });
+    const late = lateCards();
+    fanHand(hand, hover, c => (late.length ? !late.includes(c.id) : active && !canPlay(g.pile, c.r)));
   });
 }

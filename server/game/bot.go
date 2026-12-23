@@ -69,6 +69,17 @@ func BotStart(g *State, seat int, starts []int) (Action, bool) {
 	return Action{Type: "play", Cards: ids(lay[:min(len(lay), bombSize)])}, true
 }
 
+// BotLate: zwischenwerfen. Sonderkarten hebt der Bot auf, außer sie machen eine Bombe voll.
+func BotLate(g *State, seat int) (Action, bool) {
+	if g.Late == nil || g.Late.Seat != seat {
+		return Action{}, false
+	}
+	r := g.Pile[len(g.Pile)-1].R
+	run := topRun(g.Pile, r)
+	cards := g.Late.Cards[:min(len(g.Late.Cards), bombSize-run)]
+	return Action{Type: "play", Cards: cards}, !special(r) || run+len(cards) == bombSize
+}
+
 func BotTurn(g *State, seat int, rng Rng) Action {
 	p := g.Players[seat]
 	if g.mustTake(seat) {

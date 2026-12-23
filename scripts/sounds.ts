@@ -51,17 +51,34 @@ const SOUNDS: Sound[] = [
   { name: 'davongekommen', group: 'Ende', when: 'Endstand: Du bist weder Erster noch Letzter', sec: 2, prompt: `Relaxed short jingle on bassoon and plucked cello, middle register, ending on a satisfied note. Game sound effect, no voice.` },
   { name: 'scheisskopf', group: 'Ende', when: 'Endstand: Du bist der Scheißkopf', sec: 3, prompt: `Mocking slow descending tuba line, very low and heavy, ending in a deep squelching splat. Funny game over sound effect, no voice.` },
 
+  { name: 'passen', group: 'Arschloch', when: 'Jemand passt', sec: 0.6, prompt: `Two quick soft knuckle knocks on a thick oak table, card player passing his turn, low and muffled. ${DRY}` },
+  { name: 'stich-abraeumen', group: 'Arschloch', when: 'Der Stich ist vorbei und kommt aus dem Spiel', sec: 1, prompt: `Small stack of thick playing cards swept together by hand and slid off an oak table, quick papery swoosh ending in a soft low tap. ${DRY}` },
+  { name: 'drilling', group: 'Arschloch', when: 'Jemand legt drei gleiche Karten', sec: 1, say: 'Drilling!', prompt: `Three fast punchy low tom drum hits rising in strength, tight and woody. Game sound effect, no voice.` },
+  { name: 'vierling', group: 'Arschloch', when: 'Jemand legt vier gleiche Karten', sec: 1.5, say: 'Vierling!', tone: 'deep, powerful announcer', prompt: `Four fast heavy timpani hits rising in strength, the last one huge with a low brass stab. Game sound effect, no voice.` },
+  { name: 'hoechste-karte', group: 'Arschloch', when: '2 gelegt: Höher geht nicht, der Stich ist sofort vorbei', sec: 1.4, say: 'Zwei. Höher geht nicht.', prompt: `Heavy judge gavel slammed once on solid oak, with a short proud low horn chord ringing out, final and authoritative. Game sound effect, no voice.` },
+  { name: 'praesident', group: 'Arschloch', when: 'Endstand: Du bist Präsident', sec: 3.5, prompt: `Pompous presidential ceremony fanfare, stately low brass band with snare drum roll and a final cymbal and timpani hit, slightly over the top. Game win sound effect, no voice.` },
+  { name: 'arschloch', group: 'Arschloch', when: 'Endstand: Du bist das Arschloch', sec: 3, prompt: `Sad wobbling descending trombone, wah wah wah, ending in one long ridiculous wet fart. Funny game over sound effect, no voice.` },
+
   { name: 'abstimmung', group: 'Menü und Online', when: 'Jemand stimmt für 1 oder 2 Decks', sec: 0.8, prompt: `Heavy wooden token dropped once onto an oak table, low solid knock. ${DRY}` },
   { name: 'spieler-beitritt', group: 'Menü und Online', when: 'Ein Mitspieler betritt die Online-Lobby', sec: 1.3, prompt: `Old wooden tavern door creaking open and closing with a solid thump. ${DRY}` },
   { name: 'kneipe-schleife', group: 'Atmosphäre', when: 'Leise im Hintergrund während der Partie, als Endlosschleife', sec: 15, loop: true, prompt: `Cozy tavern room at night, clearly audible crackling fireplace, low murmur of men in the background, occasional mug on a wooden table. Calm seamless ambience, no music, no clear speech.` },
 ];
 
+/**
+ * Ansagen bei der Spielwahl im Menü, gerufen wie vom Ansager eines Kampfspiels. Schlag und Hall kommen erst im Client dazu (audio.ts).
+ */
+const MODE_CALLS = [
+  { name: 'modus-scheisskopf', when: 'Scheißkopf im Menü gewählt', say: 'SCHEIẞKOPF!', tone: 'booming, epic fighting game announcer, shouting' },
+  { name: 'modus-durak', when: 'Durak im Menü gewählt', say: 'Durak!', tone: 'deep, powerful announcer, short and punchy' },
+  { name: 'modus-arschloch', when: 'Arschloch im Menü gewählt', say: 'ARSCHLOCH!', tone: 'booming, epic fighting game announcer, shouting' },
+];
+
 /** Eine zu erzeugende Datei: Geräusch oder Ansage */
 interface Job { name: string; url: string; body: object }
-const JOBS: Job[] = SOUNDS.flatMap(s => [
+const JOBS: Job[] = [...SOUNDS.flatMap(s => [
   { name: s.name, url: 'sound-generation', body: { text: s.prompt, duration_seconds: s.sec, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v2', loop: s.loop ?? false } },
   ...(s.say ? VOICES.map((v, i) => ({ name: `ansage-${s.name}-${i + 1}`, url: `text-to-speech/${v.id}`, body: { text: `[${s.tone ?? 'casual, relaxed, deadpan'}] ${s.say}`, model_id: 'eleven_v3', language_code: s.lang ?? 'de' } })) : []),
-]);
+]), ...MODE_CALLS.map(c => ({ name: c.name, url: `text-to-speech/${VOICES[0]!.id}`, body: { text: `[${c.tone}] ${c.say}`, model_id: 'eleven_v3', language_code: 'de' } }))];
 
 const [keyFile, ...only] = process.argv.slice(2);
 const unknown = only.filter(n => n !== 'alle' && !JOBS.some(j => j.name === n));
@@ -111,6 +128,8 @@ for (const s of SOUNDS) {
   const button = (label: string, ...names: string[]) => `<button data-play="${names.join(' ')}">${label}</button>`;
   html += `<div><b>${s.name}</b><span>${s.when}${s.say ? `<br><i>„${s.say}“</i>` : ''}</span><p>${s.say ? VOICES.map((v, i) => button(v.label, s.name, `ansage-${s.name}-${i + 1}`)).join('') + button('Nur Sound', s.name) : button('Abspielen', s.name)}</p></div>`;
 }
+html += '<h2>Spielwahl</h2>';
+for (const c of MODE_CALLS) if (data[c.name]) html += `<div><b>${c.name}</b><span>${c.when}<br><i>„${c.say}“</i></span><p><button data-play="du-bist-fertig ${c.name}">Abspielen</button></p></div>`;
 /** Läuft im Browser: gleicht Lautstärke an und überspringt Stille am Anfang */
 const player = `
 const DATA = ${JSON.stringify(data)}, LOOPS = ${JSON.stringify(SOUNDS.filter(s => s.loop).map(s => s.name))}, cache = {};

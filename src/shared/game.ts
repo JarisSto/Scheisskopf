@@ -23,7 +23,7 @@ function deal(n: number, decks: number, rng: Rng): GameState {
     for (let k = 0; k < count; k++) for (const p of players) p[zone].push(draw.pop()!);
   };
   give('hidden', 3); give('open', 3); give('hand', HAND_SIZE);
-  return { decks, players, draw, pile: [], out: [], cur: -1, phase: 'start', ranking: [], loser: -1, turns: 0 };
+  return { decks, players, draw, pile: [], out: [], cur: -1, phase: 'start', ranking: [], loser: -1, turns: 0, late: null };
 }
 
 const validSlot = (slot: unknown): slot is number => slot === 0 || slot === 1 || slot === 2;
@@ -84,23 +84,31 @@ function collect(g: GameState, seat: number): GameEvent {
   g.out.push(...g.pile.filter(c => c.r === JOKER)); // Joker sind nach dem Aufnehmen aus dem Spiel
   g.players[seat]!.hand.push(...taken);
   g.pile = [];
+  g.late = null;
   g.cur = others(g, seat)[0]!;
   return { type: 'take', seat, count: taken.length };
 }
 
 function resolve(g: GameState, seat: number, cards: Card[]): GameEvent {
-  const p = g.players[seat]!, r = cards[0]!.r;
+  const p = g.players[seat]!, r = cards[0]!.r, late = g.phase === 'play' && seat !== g.cur;
+  // Beim Zwischenwerfen bleiben die übrigen gleichen Karten weiter erlaubt
+  const again = late ? g.late!.cards.filter(id => !cards.some(c => c.id === id)) : [];
+  g.late = null;
   g.turns++;
   g.phase = 'play';
   p.played = true;
   g.pile.push(...cards);
 
-  const bomb = topRun(g.pile, r) >= BOMB, burn = !bomb && r === 10, again = bomb || burn;
-  if (again) { g.out.push(...g.pile); g.pile = []; }
-  while (p.hand.length < HAND_SIZE && g.draw.length) p.hand.push(g.draw.pop()!);
+  const bomb = topRun(g.pile, r) >= BOMB, burn = !bomb && r === 10, clear = bomb || burn;
+  if (clear) { g.out.push(...g.pile); g.pile = []; }
+  while (p.hand.length < HAND_SIZE && g.draw.length) {
+    const c = g.draw.pop()!;
+    p.hand.push(c);
+    if (c.r === r) again.push(c.id);
+  }
 
   const rest = others(g, seat);
-  const ev = { type: 'play' as const, seat, r, count: cards.length, bomb, burn, skipped: [] as number[], done: false };
+  const ev = { type: 'play' as const, seat, r, count: cards.length, bomb, burn, skipped: [] as number[], done: false, late };
   if (!p.hand.length && !p.open.some(Boolean) && !p.hidden.some(Boolean)) {
     p.done = ev.done = true;
     g.ranking.push(seat);
@@ -111,12 +119,14 @@ function resolve(g: GameState, seat: number, cards: Card[]): GameEvent {
       return ev;
     }
   }
-  if (again) g.cur = p.done ? rest[0]! : seat;
+  if (clear) g.cur = p.done ? rest[0]! : seat;
   else {
     // Jeder Gegner setzt höchstens einmal aus, danach ist man selbst wieder dran
-    const k = r === 8 ? Math.min(cards.length, rest.length) : 0;
-    ev.skipped = rest.slice(0, k);
-    g.cur = k < rest.length ? rest[k]! : p.done ? rest[0]! : seat;
+    // Beim Zwischenwerfen haben die Spieler vor `cur` schon ausgesetzt
+    const next = late ? rest.slice(rest.indexOf(g.cur)) : rest, k = r === 8 ? Math.min(cards.length, next.length) : 0;
+    ev.skipped = next.slice(0, k);
+    g.cur = k < next.length ? next[k]! : p.done ? rest[0]! : seat;
   }
+  if (again.length && g.cur !== seat) g.late = { seat, cards: again };
   return ev;
 }

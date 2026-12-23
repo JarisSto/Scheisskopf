@@ -48,6 +48,14 @@ type State struct {
 	Ranking []int     `json:"ranking"`
 	Loser   int       `json:"loser"`
 	Turns   int       `json:"turns"`
+	Late    *Late     `json:"late"`
+}
+
+// Late ist die Gelegenheit zum Zwischenwerfen: gerade gezogene Karten (IDs) vom selben Wert wie
+// die eben gelegten. Nur Seat sieht das. Wird nie geändert, nur ersetzt.
+type Late struct {
+	Seat  int   `json:"seat"`
+	Cards []int `json:"cards"`
 }
 
 // Action ist ein Spielzug vom Client. Fehlende Felder müssen ungültig sein, siehe NewAction.
@@ -214,12 +222,23 @@ func (g *State) collect(seat int) Event {
 		}
 	}
 	g.Pile = []Card{}
+	g.Late = nil
 	g.Cur = g.others(seat)[0]
 	return Event{"type": "take", "seat": seat, "count": count}
 }
 
 func (g *State) resolve(seat int, cards []Card) Event {
 	p, r := g.Players[seat], cards[0].R
+	late := g.Phase == Play && seat != g.Cur
+	again := []int{}
+	if late { // die übrigen gleichen Karten bleiben weiter erlaubt
+		for _, id := range g.Late.Cards {
+			if !slices.ContainsFunc(cards, func(c Card) bool { return c.ID == id }) {
+				again = append(again, id)
+			}
+		}
+	}
+	g.Late = nil
 	g.Turns++
 	g.Phase = Play
 	p.Played = true
@@ -227,17 +246,21 @@ func (g *State) resolve(seat int, cards []Card) Event {
 
 	bomb := topRun(g.Pile, r) >= bombSize
 	burn := !bomb && r == 10
-	again := bomb || burn
-	if again {
+	clear := bomb || burn
+	if clear {
 		g.Out = append(g.Out, g.Pile...)
 		g.Pile = []Card{}
 	}
 	for len(p.Hand) < handSize && len(g.Draw) > 0 {
-		p.Hand = append(p.Hand, g.pop())
+		c := g.pop()
+		p.Hand = append(p.Hand, c)
+		if c.R == r {
+			again = append(again, c.ID)
+		}
 	}
 
 	rest := g.others(seat)
-	ev := Event{"type": "play", "seat": seat, "r": r, "count": len(cards), "bomb": bomb, "burn": burn, "skipped": []int{}, "done": false}
+	ev := Event{"type": "play", "seat": seat, "r": r, "count": len(cards), "bomb": bomb, "burn": burn, "skipped": []int{}, "done": false, "late": late}
 	if len(p.Hand) == 0 && countSlots(p.Open) == 0 && countSlots(p.Hidden) == 0 {
 		p.Done = true
 		ev["done"] = true
@@ -250,18 +273,24 @@ func (g *State) resolve(seat int, cards []Card) Event {
 		}
 	}
 	// Jeder Gegner setzt höchstens einmal aus, danach ist man selbst wieder dran
-	k := 0
-	if r == 8 && !again {
-		k = min(len(cards), len(rest))
+	next, k := rest, 0
+	if late { // die Spieler vor Cur haben schon ausgesetzt
+		next = rest[slices.Index(rest, g.Cur):]
 	}
-	ev["skipped"] = rest[:k]
+	if r == 8 && !clear {
+		k = min(len(cards), len(next))
+	}
+	ev["skipped"] = next[:k]
 	switch {
-	case !again && k < len(rest):
-		g.Cur = rest[k]
+	case !clear && k < len(next):
+		g.Cur = next[k]
 	case p.Done:
 		g.Cur = rest[0]
 	default:
 		g.Cur = seat
+	}
+	if len(again) > 0 && g.Cur != seat {
+		g.Late = &Late{Seat: seat, Cards: again}
 	}
 	return ev
 }
@@ -277,6 +306,9 @@ func (g *State) Masked(viewer int) *State {
 		return out
 	}
 	m := *g
+	if g.Late != nil && g.Late.Seat != viewer {
+		m.Late = nil
+	}
 	m.Draw = hideAll(g.Draw)
 	m.Players = make([]*Player, len(g.Players))
 	for i, p := range g.Players {

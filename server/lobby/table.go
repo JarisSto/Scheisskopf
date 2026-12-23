@@ -3,8 +3,11 @@ package lobby
 import (
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"time"
 
+	"scheisskopf/arschloch"
+	"scheisskopf/durak"
 	"scheisskopf/game"
 )
 
@@ -23,24 +26,31 @@ type reveal struct {
 
 // view ist der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0.
 type view struct {
-	Me         int         `json:"me"`
-	Seats      []Seat      `json:"seats"`
-	Status     string      `json:"status"`
-	Votes      []*int      `json:"votes"`
-	Game       *game.State `json:"game"`
-	StartRanks []int       `json:"startRanks"`
-	Reveal     *reveal     `json:"reveal"`
+	Mode       string           `json:"mode"`
+	Me         int              `json:"me"`
+	Seats      []Seat           `json:"seats"`
+	Status     string           `json:"status"`
+	Votes      []*int           `json:"votes"`
+	Game       *game.State      `json:"game"`
+	Durak      *durak.State     `json:"durak"`
+	Arschloch  *arschloch.State `json:"arschloch"`
+	StartRanks []int            `json:"startRanks"`
+	Reveal     *reveal          `json:"reveal"`
 }
 
 // table ist eine laufende Partie: besitzt den Spielstand, steuert Bots und Tempo.
 // Gegenstück zu src/shared/session.ts. Alle Aufrufe laufen unter der Sperre des Hubs.
 type table struct {
-	seats  []Seat
-	status string // vote, game, end
-	votes  []*int
-	game   *game.State
-	reveal *reveal
-	rng    *rand.Rand
+	mode      string
+	seats     []Seat
+	status    string // vote, game, end
+	votes     []*int
+	game      *game.State      // nur bei Scheißkopf
+	durak     *durak.State     // nur bei Durak
+	arschloch *arschloch.State // nur bei Arschloch
+	prev      []int            // Arschloch: Rangfolge der letzten Runde, leer = erste Runde
+	reveal    *reveal
+	rng       *rand.Rand
 	// after führt fn später unter der Sperre aus, solange der Tisch besteht
 	after func(d time.Duration, fn func())
 	// emit schickt jedem Platz seine Sicht
@@ -54,6 +64,14 @@ func ms(n float64) time.Duration { return time.Duration(n * float64(time.Millise
 func (t *table) between(a, b float64) time.Duration { return ms(a + t.rng.Float64()*(b-a)) }
 
 func (t *table) start() {
+	switch t.mode {
+	case modeDurak:
+		t.dealDurak()
+		return
+	case modeArschloch:
+		t.dealArschloch()
+		return
+	}
 	t.votes = make([]*int, len(t.seats))
 	if d := game.DecksFor(len(t.seats)); d > 0 {
 		t.deal(d)
@@ -142,6 +160,12 @@ func (t *table) botsStart() {
 
 // act prüft eine Aktion und führt sie aus. Unerlaubtes ändert nichts.
 func (t *table) act(seat int, a game.Action) error {
+	switch t.mode {
+	case modeDurak:
+		return t.actDurak(seat, a)
+	case modeArschloch:
+		return t.actArschloch(seat, a)
+	}
 	if a.Type == "vote" {
 		return t.vote(seat, a.Decks)
 	}
@@ -180,18 +204,34 @@ func (t *table) commit(seat int, a game.Action) {
 	}
 }
 
-// botTurn plant den Zug, falls ein Bot dran ist.
+// botTurn plant den Zug, falls ein Bot dran ist, und das Zwischenwerfen der Bots.
+// Wer schneller ist, macht den anderen Plan hinfällig.
 func (t *table) botTurn() {
 	g := t.game
-	if g.Phase != game.Play || !t.seats[g.Cur].Bot {
+	if g.Phase != game.Play {
 		return
 	}
-	turn := g.Turns
-	t.after(ms(float64(t.between(1100, 1650).Milliseconds())*t.pace()), func() {
-		if g.Turns == turn && g.Phase == game.Play && t.reveal == nil && t.seats[g.Cur].Bot {
-			t.act(g.Cur, game.BotTurn(g.Masked(g.Cur), g.Cur, t.rng))
+	turn, late := g.Turns, g.Late
+	plan := func(d time.Duration, seat int, choose func(g *game.State) (game.Action, bool)) {
+		t.after(ms(float64(d.Milliseconds())*t.pace()), func() {
+			if g.Turns != turn || g.Phase != game.Play || t.reveal != nil || !t.seats[seat].Bot {
+				return
+			}
+			if a, ok := choose(g.Masked(seat)); ok {
+				t.act(seat, a)
+			}
+		})
+	}
+	if cur := g.Cur; t.seats[cur].Bot {
+		wait := t.between(1100, 1650)
+		if late != nil && !t.seats[late.Seat].Bot { // Menschen Zeit zum Zwischenwerfen lassen
+			wait = t.between(2600, 3200)
 		}
-	})
+		plan(wait, cur, func(g *game.State) (game.Action, bool) { return game.BotTurn(g, cur, t.rng), true })
+	}
+	if late != nil && t.seats[late.Seat].Bot {
+		plan(t.between(700, 1800), late.Seat, func(g *game.State) (game.Action, bool) { return game.BotLate(g, late.Seat) })
+	}
 }
 
 // setBot übergibt einen Platz an den Server oder zurück an den Menschen.
@@ -204,6 +244,14 @@ func (t *table) setBot(seat int, on bool) {
 	if !on {
 		return
 	}
+	switch t.mode {
+	case modeDurak:
+		t.nextDurak(0)
+		return
+	case modeArschloch:
+		t.nextArschloch(0)
+		return
+	}
 	if t.status == "vote" && t.votes[seat] == nil {
 		t.botVote(seat, ms(700))
 	} else if t.status == "game" {
@@ -214,15 +262,46 @@ func (t *table) setBot(seat int, on bool) {
 // pace: Sind alle Menschen fertig, spielen die Bots schneller zu Ende.
 func (t *table) pace() float64 {
 	for i, s := range t.seats {
-		if !s.Bot && !t.game.Players[i].Done {
+		if !s.Bot && !t.done(i) {
 			return 1
 		}
 	}
 	return 0.35
 }
 
+func (t *table) done(seat int) bool {
+	switch t.mode {
+	case modeDurak:
+		return t.durak.Players[seat].Done
+	case modeArschloch:
+		return t.arschloch.Players[seat].Done
+	}
+	return t.game.Players[seat].Done
+}
+
+// waitsFor: Ohne diesen Menschen geht es nicht weiter.
+func (t *table) waitsFor(seat int) bool {
+	switch {
+	case t.seats[seat].Bot:
+		return false
+	case t.status == "vote":
+		return t.votes[seat] == nil
+	case t.mode == modeDurak:
+		return slices.Contains(t.durak.Actors(), seat)
+	case t.mode == modeArschloch:
+		return slices.Contains(t.arschloch.Actors(), seat)
+	}
+	return t.game.Phase == game.Play && t.game.Cur == seat
+}
+
 func (t *table) viewFor(seat int) view {
-	v := view{Me: seat, Seats: t.seats, Status: t.status, Votes: t.votes, StartRanks: []int{}, Reveal: t.reveal}
+	v := view{Mode: t.mode, Me: seat, Seats: t.seats, Status: t.status, Votes: t.votes, StartRanks: []int{}, Reveal: t.reveal}
+	if t.durak != nil {
+		v.Durak = t.durak.Masked(seat)
+	}
+	if t.arschloch != nil {
+		v.Arschloch = t.arschloch.Masked(seat)
+	}
 	if t.game != nil {
 		v.Game = t.game.Masked(seat)
 		if t.game.Phase == game.Start {
