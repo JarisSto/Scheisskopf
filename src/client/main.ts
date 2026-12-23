@@ -20,6 +20,7 @@ import { drawSettings } from './ui/settings.ts';
 import { drawVote } from './ui/vote.ts';
 
 let prev = performance.now();
+const links = document.getElementById('links')!;
 
 function moveCards(dt: number, missed: boolean): void {
   for (const c of app.cards.values()) { if (missed) c.snap(); c.step(dt, app.now); }
@@ -62,6 +63,9 @@ function frame(time: number): void {
   if (app.overlay === 'rules') drawRules();
   else if (app.overlay === 'settings') drawSettings();
   syncFields();
+  // Impressum und Datenschutz: im Menü immer da, sonst wären sie Tisch und Fenstern im Weg
+  const covered = !!view || !!online.room || app.screen !== 'menu' || !!app.overlay;
+  if (links.hidden !== covered) links.hidden = covered;
 
   canvas.style.cursor = hoveredButton()?.on || hover ? 'pointer' : 'default';
   updateBackdrop({ dt, rank: t ? effective(t.g.pile) : 0, myTurn: !!(t ?? d)?.myTurn, pile: t ?? d ? layout.pile : null, ring: !!t, rail: layout.rail });

@@ -5,7 +5,10 @@
 import { watch } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import type { ServerWebSocket, Subprocess } from 'bun';
+import datenschutz from '../src/client/datenschutz/index.html';
+import impressum from '../src/client/impressum/index.html';
 import index from '../src/client/index.html';
+import regeln from '../src/client/regeln/index.html';
 
 // Auf allen Netzwerkkarten lauschen, damit auch Handy und andere Rechner im WLAN mitspielen können
 const HOST = '0.0.0.0';
@@ -45,10 +48,14 @@ type Down = ServerWebSocket<Bridge>;
 const web = Bun.serve({
   hostname: HOST,
   port: Number(process.env.PORT ?? 3000),
-  routes: { '/': index },
+  routes: { '/': index, '/regeln/': regeln, '/impressum/': impressum, '/datenschutz/': datenschutz },
   development: true,
-  fetch(req, server) {
-    if (new URL(req.url).pathname === '/ws' && server.upgrade(req, { data: { up: null, early: [] } })) return;
+  async fetch(req, server) {
+    const { pathname } = new URL(req.url);
+    if (pathname === '/ws' && server.upgrade(req, { data: { up: null, early: [] } })) return;
+    // robots.txt, sitemap.xml und Bilder liegen im Betrieb direkt in dist/
+    const file = Bun.file(`${import.meta.dir}/../src/client/static/${pathname.split('/').pop()}`);
+    if (await file.exists()) return new Response(file);
     return new Response('Nicht gefunden', { status: 404 });
   },
   websocket: {
