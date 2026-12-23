@@ -1,12 +1,14 @@
-import { actors, beats, canGiveUp, canPass, openPairs } from '../../shared/durak/rules.ts';
+import { actors, beats, canGiveUp, canPass, canTransfer, nextActive, openPairs } from '../../shared/durak/rules.ts';
 import { app, type DurakTable, nameOf } from '../app.ts';
-import { canLayDurak, layDurak, send } from '../controller.ts';
+import { canTransferSelection, durakMove, layDurak, send, transferSelection } from '../controller.ts';
 import { text } from '../render/font.ts';
 import { C } from '../render/palette.ts';
 import { size, ui } from '../render/stage.ts';
-import { box } from '../render/widgets.ts';
+import { art } from '../render/art.ts';
+import { box, hotspot } from '../render/widgets.ts';
 import { drawSuit } from '../table/durakEffects.ts';
-import { layout } from '../table/layout.ts';
+import { placeCount } from '../table/durakCards.ts';
+import { layout, pairPos } from '../table/layout.ts';
 import { actionButton, drawMessage, drawSeat, type Message, sideButtons } from './hud.ts';
 
 export function drawDurakHud(t: DurakTable): void {
@@ -16,8 +18,21 @@ export function drawDurakHud(t: DurakTable): void {
   });
   drawTalon(t);
   if (view.status !== 'game') return;
+  if (canTransferSelection()) drawTransferPlace(t);
   drawMessage(message(t));
   drawButtons(t);
+}
+
+/** Freier Kartenplatz neben dem Angriff: Ein Klick leitet mit den gewählten Karten weiter */
+function drawTransferPlace(t: DurakTable): void {
+  const n = placeCount(t), { x, y } = pairPos(n - 1, n);
+  const hot = !app.overlay && hotspot(x - 24, y - 32, 48, 64, transferSelection), col = hot ? C.amber : C.leaf;
+  ui.fillStyle = 'rgba(16,10,24,.45)'; ui.fillRect(x - 24, y - 32, 48, 64);
+  ui.strokeStyle = col; ui.setLineDash([4, 3]);
+  ui.strokeRect(x - 23.5, y - 31.5, 47, 63);
+  ui.setLineDash([]);
+  art(ui, 'pass', x - 5, y - 12, 1, col);
+  text(ui, 'Weiter', x, y + 6, { a: 0.5, col, line: C.ink });
 }
 
 /** Aufgabe eines Gegners im laufenden Angriff */
@@ -49,6 +64,8 @@ function message({ g, view, me, player, myTurn }: DurakTable): Message | null {
     if (g.taking) return hint('Du nimmst auf, die Nachbarn dürfen dazulegen', C.skin);
     if (!g.pairs.length) return hint(`${who(g.attacker)} greift dich an`, C.cream);
     if (!myTurn) return hint('Alles geschlagen!', C.leaf);
+    if (canTransferSelection()) return hint(durakMove() === 'defend' ? 'Schlagen oder weiterleiten?' : `Leite den Angriff an ${who(nextActive(g, me))} weiter`);
+    if (player.hand.some(c => canTransfer(g, me, [c.id]))) return hint(app.sel.length ? 'Karte schlagen' : 'Schlagen oder mit gleichem Wert weiterleiten');
     if (!canBeatAll({ g, player })) return hint('Du kannst nicht alles schlagen', C.skin);
     return hint(app.sel.length && openPairs(g).length > 1 ? 'Welche Karte willst du schlagen?' : 'Verteidige dich: Karte wählen');
   }
@@ -63,9 +80,9 @@ const canBeatAll = ({ g, player }: Pick<DurakTable, 'g' | 'player'>) => openPair
 
 function drawButtons({ g, me, player }: DurakTable): void {
   const n = app.sel.length;
-  if (!n && canGiveUp(g, me)) actionButton('Aufnehmen', () => send({ type: 'take' }), { main: !canBeatAll({ g, player }), col: C.red });
+  if (!n && canGiveUp(g, me)) actionButton('Aufnehmen', () => send({ type: 'take' }), { main: !canBeatAll({ g, player }) && !player.hand.some(c => canTransfer(g, me, [c.id])), col: C.red });
   else if (!n && canPass(g, me)) actionButton('Fertig', () => send({ type: 'pass' }), { col: C.leaf });
-  else if (!player.done) actionButton(me === g.defender ? 'Schlagen' : n > 1 ? `${n}× legen` : g.pairs.length ? 'Nachlegen' : 'Angreifen', layDurak, { on: canLayDurak(), main: true });
+  else if (!player.done) actionButton(me === g.defender ? (durakMove() === 'transfer' ? 'Weiterleiten' : 'Schlagen') : n > 1 ? `${n}× legen` : g.pairs.length ? 'Nachlegen' : 'Angreifen', layDurak, { on: durakMove() !== null, main: true });
   sideButtons();
 }
 

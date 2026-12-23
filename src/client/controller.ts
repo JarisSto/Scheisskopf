@@ -1,5 +1,5 @@
 /** Verbindet Eingaben, Tisch und Darstellung. */
-import { beats, canAttack, canDefend, openPairs } from '../shared/durak/rules.ts';
+import { beats, canAttack, canDefend, canTransfer, openPairs } from '../shared/durak/rules.ts';
 import type { Action, DurakEvent, ServerMessage, TableEvent } from '../shared/protocol.ts';
 import { canCombine, canLay, canSwap, mustTake, source } from '../shared/rules.ts';
 import { app, durakTable, type Overlay, table } from './app.ts';
@@ -173,17 +173,33 @@ function defendSlot(): number {
   return canDefend(g, t.me, card.id, slot) ? slot : -1;
 }
 
-export function canLayDurak(): boolean {
+/** Durak: Was die gewählten Karten gerade bewirken würden. Passt beides, geht Schlagen vor Weiterleiten. */
+export function durakMove(): 'attack' | 'defend' | 'transfer' | null {
   const t = durakTable();
-  return !!t && (t.me === t.g.defender ? defendSlot() >= 0 : canAttack(t.g, t.me, app.sel));
+  if (!t) return null;
+  if (t.me !== t.g.defender) return canAttack(t.g, t.me, app.sel) ? 'attack' : null;
+  return defendSlot() >= 0 ? 'defend' : canTransferSelection() ? 'transfer' : null;
+}
+
+export function canTransferSelection(): boolean {
+  const t = durakTable();
+  return !!t && canTransfer(t.g, t.me, app.sel);
+}
+
+export function transferSelection(): void {
+  if (!canTransferSelection()) return;
+  const cards = app.sel;
+  app.sel = [];
+  send({ type: 'transfer', cards });
 }
 
 export function layDurak(): void {
-  const t = durakTable();
-  if (!t || !canLayDurak()) { if (app.sel.length) play('ungueltig'); return; }
+  const move = durakMove();
+  if (!move) { if (app.sel.length) play('ungueltig'); return; }
+  if (move === 'transfer') { transferSelection(); return; }
   const cards = app.sel, slot = defendSlot();
   app.sel = [];
-  send(t.me === t.g.defender ? { type: 'defend', card: cards[0]!, slot } : { type: 'attack', cards });
+  send(move === 'defend' ? { type: 'defend', card: cards[0]!, slot } : { type: 'attack', cards });
 }
 
 /** Durak: Handkarte auswählen oder die gewählte Karte auf einen Angriff legen */
@@ -199,7 +215,8 @@ function clickDurakCard(id: number, zone: Zone, slot: number): void {
   const rank = (x: number) => player.hand.find(c => c.id === x)?.r;
   if (app.sel.includes(id)) app.sel = app.sel.filter(x => x !== id);
   // Nachlegen geht mit verschiedenen Werten, solange alle erlaubt sind. Eröffnet wird mit einem Wert.
-  else if (!defending && canAttack(g, me, [...app.sel, id])) app.sel = [...app.sel, id];
+  // Weiterleiten geht auch mit mehreren Karten.
+  else if ((defending ? canTransfer : canAttack)(g, me, [...app.sel, id])) app.sel = [...app.sel, id];
   else app.sel = [...(defending || g.pairs.length ? [] : app.sel.filter(x => rank(x) === rank(id))), id];
   play('karte-waehlen');
 }

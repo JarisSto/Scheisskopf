@@ -92,15 +92,20 @@ func (g *State) pop() Card {
 }
 
 func (g *State) openBout(attacker int) {
+	g.Passed = []int{}
+	g.Taking = false
+	g.Pairs = []Pair{}
+	g.aim(attacker)
+}
+
+// aim richtet den Angriff auf den Spieler nach attacker und bestimmt dessen Nachbarn.
+func (g *State) aim(attacker int) {
 	g.Attacker = attacker
 	g.Defender = g.nextActive(attacker)
 	g.Throwers = []int{attacker}
 	if other := g.nextActive(g.Defender); other != attacker {
 		g.Throwers = append(g.Throwers, other)
 	}
-	g.Passed = []int{}
-	g.Taking = false
-	g.Pairs = []Pair{}
 	g.Limit = min(maxAttack, len(g.Players[g.Defender].Hand))
 }
 
@@ -198,15 +203,40 @@ func (g *State) attackCards(seat int, ids []int) []Card {
 	return cards
 }
 
+// transferCards liefert die Karten, mit denen der Verteidiger den Angriff weiterleitet, nil wenn das nicht erlaubt ist:
+// nur derselbe Wert, solange nichts geschlagen ist, und nur wenn der Nächste genug Handkarten hat.
+func (g *State) transferCards(seat int, ids []int) []Card {
+	if g.Phase != game.Play || seat != g.Defender || g.Taking || len(g.Pairs) == 0 || len(ids) == 0 {
+		return nil
+	}
+	to, r := g.nextActive(seat), g.Pairs[0].A.R
+	if to == seat || len(g.Pairs)+len(ids) > min(maxAttack, len(g.Players[to].Hand)) {
+		return nil
+	}
+	if slices.ContainsFunc(g.Pairs, func(p Pair) bool { return p.D != nil || p.A.R != r }) {
+		return nil
+	}
+	var cards []Card
+	for i, id := range ids {
+		h := g.find(seat, id)
+		if h < 0 || slices.Contains(ids[:i], id) || g.Players[seat].Hand[h].R != r {
+			return nil
+		}
+		cards = append(cards, g.Players[seat].Hand[h])
+	}
+	return cards
+}
+
 // ---- Aktionen ----
 
 // Fehler, die der Spieler zu sehen bekommt. Der Spielstand bleibt dabei unverändert.
 var (
-	errAttack  = errors.New("Diese Karten darfst du nicht legen")
-	errDefend  = errors.New("Damit kannst du nicht schlagen")
-	errTake    = errors.New("Aufnehmen nicht erlaubt")
-	errPass    = errors.New("Gerade nicht möglich")
-	errUnknown = errors.New("Unbekannte Aktion")
+	errAttack   = errors.New("Diese Karten darfst du nicht legen")
+	errDefend   = errors.New("Damit kannst du nicht schlagen")
+	errTransfer = errors.New("Weiterleiten nicht erlaubt")
+	errTake     = errors.New("Aufnehmen nicht erlaubt")
+	errPass     = errors.New("Gerade nicht möglich")
+	errUnknown  = errors.New("Unbekannte Aktion")
 )
 
 // Apply prüft eine Aktion und wendet sie an.
@@ -219,10 +249,7 @@ func (g *State) Apply(seat int, a game.Action) (game.Event, error) {
 			return nil, errAttack
 		}
 		first := len(g.Pairs) == 0
-		for _, c := range cards {
-			g.Pairs = append(g.Pairs, Pair{A: c})
-		}
-		p.Hand = slices.DeleteFunc(p.Hand, func(c Card) bool { return slices.Contains(cards, c) })
+		g.lay(p, cards)
 		return game.Event{"type": "attack", "seat": seat, "count": len(cards), "first": first, "done": g.laid(seat)}, nil
 	case "defend":
 		h := g.find(seat, a.Card)
@@ -237,6 +264,14 @@ func (g *State) Apply(seat int, a game.Action) (game.Event, error) {
 		p.Hand = slices.Delete(p.Hand, h, h+1)
 		trump := card.S == g.Trump.S && pair.A.S != g.Trump.S
 		return game.Event{"type": "defend", "seat": seat, "trump": trump, "done": g.laid(seat)}, nil
+	case "transfer":
+		cards := g.transferCards(seat, a.Cards)
+		if cards == nil {
+			return nil, errTransfer
+		}
+		g.lay(p, cards)
+		g.aim(seat)
+		return game.Event{"type": "transfer", "seat": seat, "to": g.Defender, "count": len(cards), "done": g.laid(seat)}, nil
 	case "take":
 		if g.Phase != game.Play || seat != g.Defender || g.Taking || !g.unbeaten() {
 			return nil, errTake
@@ -254,6 +289,14 @@ func (g *State) Apply(seat int, a game.Action) (game.Event, error) {
 		return game.Event{"type": "pass", "seat": seat}, nil
 	}
 	return nil, errUnknown
+}
+
+// lay legt Handkarten als Angriff auf den Tisch.
+func (g *State) lay(p *Player, cards []Card) {
+	for _, c := range cards {
+		g.Pairs = append(g.Pairs, Pair{A: c})
+	}
+	p.Hand = slices.DeleteFunc(p.Hand, func(c Card) bool { return slices.Contains(cards, c) })
 }
 
 // laid: nach jeder gelegten Karte die Nachbarn neu fragen und prüfen, ob der Spieler fertig ist.

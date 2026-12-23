@@ -40,6 +40,17 @@ export function canDefend(g: DurakState, seat: number, id: number, slot: number)
 
 export const canGiveUp = (g: DurakState, seat: number) => g.phase === 'play' && seat === g.defender && !g.taking && openPairs(g).length > 0;
 
+/**
+ * Darf der Verteidiger den Angriff mit diesen Karten an den nächsten Spieler weiterleiten?
+ * Nur mit demselben Wert, solange nichts geschlagen ist, und nur wenn der Nächste genug Handkarten hat.
+ */
+export function canTransfer(g: DurakState, seat: number, ids: readonly number[]): boolean {
+  if (g.phase !== 'play' || seat !== g.defender || g.taking || !g.pairs.length || !ids.length || new Set(ids).size !== ids.length) return false;
+  const to = nextActive(g, seat), { hand } = g.players[seat]!, { r } = g.pairs[0]!.a;
+  if (to === seat || g.pairs.length + ids.length > Math.min(MAX_ATTACK, g.players[to]!.hand.length)) return false;
+  return g.pairs.every(p => !p.d && p.a.r === r) && ids.every(id => hand.some(c => c.id === id && c.r === r));
+}
+
 /** Alles geschlagen oder der Verteidiger nimmt auf: Jetzt warten alle auf die Nachbarn. */
 const settled = (g: DurakState) => g.pairs.length > 0 && (g.taking || !openPairs(g).length);
 

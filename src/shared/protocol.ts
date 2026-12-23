@@ -27,6 +27,8 @@ export type DurakAction =
   | { type: 'attack'; cards: number[] }
   /** Angriff an Stelle `slot` schlagen */
   | { type: 'defend'; card: number; slot: number }
+  /** Angriff mit demselben Wert an den nächsten Spieler weiterleiten */
+  | { type: 'transfer'; cards: number[] }
   | { type: 'take' }
   /** Nichts mehr nachlegen */
   | { type: 'pass' };
@@ -43,6 +45,8 @@ export type DurakEvent =
   | { type: 'attack'; seat: number; count: number; first: boolean; done: boolean }
   /** trump: mit Trumpf auf eine andere Farbe geschlagen */
   | { type: 'defend'; seat: number; trump: boolean; done: boolean }
+  /** Angriff weitergeleitet, `to` muss sich jetzt verteidigen */
+  | { type: 'transfer'; seat: number; to: number; count: number; done: boolean }
   /** Der Verteidiger gibt auf, die Nachbarn dürfen noch dazulegen */
   | { type: 'giveUp'; seat: number }
   | { type: 'pass'; seat: number }

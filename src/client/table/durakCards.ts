@@ -1,6 +1,6 @@
 /** Durak: Zielposition jeder Karte aus dem Spielstand ableiten, dazu die Mausabfrage. */
-import { beats, canAttack } from '../../shared/durak/rules.ts';
-import { app, durakTable } from '../app.ts';
+import { beats, canAttack, canTransfer } from '../../shared/durak/rules.ts';
+import { app, durakTable, type DurakTable } from '../app.ts';
 import { THICK } from '../render/cardView.ts';
 import { size } from '../render/stage.ts';
 import { BACKSIDE, fanHand, type Hover, pickCard, setTarget } from './cards.ts';
@@ -13,6 +13,9 @@ export function hoveredDurakCard(): Hover | null {
   return pickCard([...t.player.hand.map((c, slot) => ({ c, zone: 'hand' as const, slot })), ...open]);
 }
 
+/** Plätze auf dem Tisch. Passt die Auswahl zum Weiterleiten, rückt ein freier Platz dazu. */
+export const placeCount = ({ g, me }: DurakTable) => g.pairs.length + (canTransfer(g, me, app.sel) ? 1 : 0);
+
 export function updateDurakTargets(hover: Hover | null): void {
   const t = durakTable();
   if (!t) return;
@@ -24,8 +27,9 @@ export function updateDurakTargets(hover: Hover | null): void {
     : { x: draw.x + 22 * s, y: draw.y, s, rz: -Math.PI / 2, o: 0 }));
 
   const chosen = me === g.defender && !g.taking ? player.hand.find(c => c.id === app.sel[0]) : undefined;
+  const places = placeCount(t);
   g.pairs.forEach(({ a, d }, i) => {
-    const { x, y } = pairPos(i, g.pairs.length), tilt = (id: number) => Math.sin(id * 12.9) * 0.05;
+    const { x, y } = pairPos(i, places), tilt = (id: number) => Math.sin(id * 12.9) * 0.05;
     const target = !!chosen && !d && beats(g, chosen, a);
     setTarget(a.id, { x, y: y - (target && hover?.id === a.id ? 3 : 0), baseY: y, rz: tilt(a.id), o: 200 + i * 2, bounce: true, glow: target });
     if (d) setTarget(d.id, { x: x + 14, y: y + 10, z: THICK, rz: tilt(d.id), o: 201 + i * 2, bounce: true });
@@ -40,7 +44,7 @@ export function updateDurakTargets(hover: Hover | null): void {
   });
 
   const trump = g.trump.s, open = g.pairs.filter(x => !x.d);
-  const useless = (c: (typeof player.hand)[number]) => me === g.defender ? !open.some(x => beats(g, c, x.a)) : !canAttack(g, me, [c.id]);
+  const useless = (c: (typeof player.hand)[number]) => me === g.defender ? !open.some(x => beats(g, c, x.a)) && !canTransfer(g, me, [c.id]) : !canAttack(g, me, [c.id]);
   // Nach Farben sortiert, Trumpf ganz rechts
   const hand = [...player.hand].sort((a, b) => Number(a.s === trump) - Number(b.s === trump) || a.s - b.s || a.r - b.r);
   fanHand(hand, hover, c => myTurn && useless(c));
