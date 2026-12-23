@@ -73,12 +73,22 @@ const MODE_CALLS = [
   { name: 'modus-arschloch', when: 'Arschloch im Menü gewählt', say: 'ARSCHLOCH!', tone: 'booming, epic fighting game announcer, shouting' },
 ];
 
+/** Emotes: Geräusch (emote-<name>) und Spruch je Stimme (spruch-<name>-<1 bis 4>) */
+const EMOTE_VOICES = [1, 2, 3, 4];
+const EMOTES = [
+  { name: 'prost', when: 'Emote „Prost“: Die Krüge stoßen an', say: 'Prost!', tone: 'cheerful, hearty, loud toast in a pub', sec: 0.9, prompt: `Two heavy glass beer mugs clinking together once, solid bright clunk with a little beer slosh, immediate start. ${DRY}` },
+  { name: 'wuetend', when: 'Emote „Wütend“: Die Faust trifft den Tisch', say: 'Das gibt\'s doch nicht!', tone: 'furious, shouting', sec: 0.6, prompt: `Single angry fist slammed on a massive oak table, deep hard thud with a short rattle of glasses, immediate start. ${DRY}` },
+];
+
 /** Eine zu erzeugende Datei: Geräusch oder Ansage */
 interface Job { name: string; url: string; body: object }
 const JOBS: Job[] = [...SOUNDS.flatMap(s => [
   { name: s.name, url: 'sound-generation', body: { text: s.prompt, duration_seconds: s.sec, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v2', loop: s.loop ?? false } },
   ...(s.say ? VOICES.map((v, i) => ({ name: `ansage-${s.name}-${i + 1}`, url: `text-to-speech/${v.id}`, body: { text: `[${s.tone ?? 'casual, relaxed, deadpan'}] ${s.say}`, model_id: 'eleven_v3', language_code: s.lang ?? 'de' } })) : []),
-]), ...MODE_CALLS.map(c => ({ name: c.name, url: `text-to-speech/${VOICES[0]!.id}`, body: { text: `[${c.tone}] ${c.say}`, model_id: 'eleven_v3', language_code: 'de' } }))];
+]), ...MODE_CALLS.map(c => ({ name: c.name, url: `text-to-speech/${VOICES[0]!.id}`, body: { text: `[${c.tone}] ${c.say}`, model_id: 'eleven_v3', language_code: 'de' } })), ...EMOTES.flatMap(e => [
+  { name: `emote-${e.name}`, url: 'sound-generation', body: { text: e.prompt, duration_seconds: e.sec, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v2', loop: false } },
+  ...EMOTE_VOICES.map(v => ({ name: `spruch-${e.name}-${v}`, url: `text-to-speech/${VOICES[v - 1]!.id}`, body: { text: `[${e.tone}] ${e.say}`, model_id: 'eleven_v3', language_code: 'de' } })),
+])];
 
 const [keyFile, ...only] = process.argv.slice(2);
 const unknown = only.filter(n => n !== 'alle' && !JOBS.some(j => j.name === n));
@@ -130,6 +140,8 @@ for (const s of SOUNDS) {
 }
 html += '<h2>Spielwahl</h2>';
 for (const c of MODE_CALLS) if (data[c.name]) html += `<div><b>${c.name}</b><span>${c.when}<br><i>„${c.say}“</i></span><p><button data-play="du-bist-fertig ${c.name}">Abspielen</button></p></div>`;
+html += '<h2>Emotes</h2>';
+for (const e of EMOTES) if (data[`emote-${e.name}`]) html += `<div><b>${e.name}</b><span>${e.when}<br><i>„${e.say}“</i></span><p>${EMOTE_VOICES.map(v => `<button data-play="emote-${e.name} spruch-${e.name}-${v}">${VOICES[v - 1]!.label}</button>`).join('')}<button data-play="emote-${e.name}">Nur Sound</button></p></div>`;
 /** Läuft im Browser: gleicht Lautstärke an und überspringt Stille am Anfang */
 const player = `
 const DATA = ${JSON.stringify(data)}, LOOPS = ${JSON.stringify(SOUNDS.filter(s => s.loop).map(s => s.name))}, cache = {};

@@ -14,6 +14,7 @@ export const ART = {
   down: ['...XXXXX...', '...XXXXX...', '...XXXXX...', '...XXXXX...', 'XXXXXXXXXXX', '.XXXXXXXXX.', '..XXXXXXX..', '...XXXXX...', '....XXX....', '.....X.....'],
   skip: ['...XXXXXX.....', '..XXXXXXXX....', '.XXX....XXX...', 'XXX......XXX..', 'XX..oo....XX..', 'XX.oooo...XX..', 'XX.oooo.XXXXXX', '....oo...XXXX.', '...oooo...XX..', '..oooooo......', '..oooooo......'],
   gear: ['....XXX....', '.XX.XXX.XX.', '.XXXXXXXXX.', '..XXXXXXX..', 'XXXX...XXXX', 'XXXX...XXXX', 'XXXX...XXXX', '..XXXXXXX..', '.XXXXXXXXX.', '.XX.XXX.XX.', '....XXX....'],
+  mug: ['.XXXXXX...', 'XXXXXXXX..', 'XXXXXXXXXX', '.oooooo..X', '.oXoXoo..X', '.oXoXoo..X', '.oXoXoo.XX', '.oXoXooXX.', '.oooooo...', '.oooooo...'],
   head: ['.......XX.......', '......XXX.......', '......XXXX......', '....XXXXXXX.....', '...XoXXXXXXX....', '...XXXXXXXXX....', '..XXXXXXXXXXX...', '.XXwwXXXXwwXXX..', '.XXwkXXXXwkXXX..', '.XXXXXXXXXXXXX..', 'XXoXkkkkkkkXXXX.', 'XXXXXkwwwkXXXXX.', 'XXXXXXXXXXXXXXX.', '.XXXXXXXXXXXXX..']
 } satisfies Record<string, string[]>;
 export type ArtName = keyof typeof ART;

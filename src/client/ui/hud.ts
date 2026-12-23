@@ -12,7 +12,9 @@ import { size, ui } from '../render/stage.ts';
 import { box, button } from '../render/widgets.ts';
 import type { Hover } from '../table/cards.ts';
 import { bubbleOf, isSkipped, moodOf } from '../table/effects.ts';
+import { emotesOn, isEmoting } from '../table/emotes.ts';
 import { layout, relativeSeat } from '../table/layout.ts';
+import { emoteButton } from './emotes.ts';
 
 export function drawHud(t: Table, hover: Hover | null): void {
   const { g, me, view } = t;
@@ -54,7 +56,7 @@ export function drawSeat(view: TableView, seat: number, { active, cards, many, p
   }
   if (isSkipped(seat)) { box(o.x - 32, y + 38, 64, 13, C.wine, C.cream); text(ui, 'Setzt aus', o.x, y + 41, { a: 0.5 }); }
   if (badge) { box(x - 3, y + 28, 82, 12, badge.col); text(ui, badge.s, o.x, y + 30, { a: 0.5 }); }
-  const bubble = bubbleOf(seat);
+  const bubble = isEmoting(seat) ? null : bubbleOf(seat);
   if (bubble) {
     const w = textW(bubble) + 10, bx = Math.max(2, Math.min(size.W - w - 2, x + 8)), by = y + (badge ? 43 : 28);
     box(bx, by, w, 14, C.cream);
@@ -142,6 +144,12 @@ export function sideButtons(): void {
   const sh = tall ? h : big ? h - 4 : 16, sy = tall ? y : y - sh - 6, sw = tall ? side : 40;
   button(tall ? 5 : x, sy, sw, sh, 'Menü', leave, plum);
   button(W - (tall ? side + 5 : 46), sy, sw, sh, 'Regeln', () => openOverlay('rules'), plum);
-  if (!tall) button(x, sy - sh - 4, 84, sh, 'Einstellungen', () => openOverlay('settings'), plum);
-  else button(5 + side + 4, sy, gear, sh, 'Einstellungen', () => openOverlay('settings'), { ...plum, icon: 'gear' });
+  const options = { ...plum, icon: 'gear' as const };
+  if (tall) {
+    button(5 + side + 4, sy, gear, sh, 'Einstellungen', () => openOverlay('settings'), options);
+    emoteButton(W - side - 5, sy - sh - 6, side, sh, W - 5);
+  } else {
+    button(x, sy - sh - 4, emotesOn() ? 40 : 84, sh, 'Einstellungen', () => openOverlay('settings'), emotesOn() ? options : plum);
+    emoteButton(W - 46, sy - sh - 4, 40, sh, W - 6);
+  }
 }

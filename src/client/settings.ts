@@ -8,6 +8,8 @@ export const settings = {
   voices: true,
   /** Einblendungen und Sprechblasen */
   shouts: true,
+  /** Figuren wachsen und machen etwas, auch die der Bots */
+  emotes: true,
   /** Partikel, Wackeln, Blitze, Druckwellen, Federn der Karten */
   effects: true,
   /** Mitteilungen, wenn man online dran ist. Dazu muss auch der Browser sie erlauben. */

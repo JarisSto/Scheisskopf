@@ -13,6 +13,7 @@ import { saveSetting, type Setting } from './settings.ts';
 import { announceTitle, playArschlochEvent } from './table/arschlochEffects.ts';
 import { playEvent, resetEffects } from './table/effects.ts';
 import { playDurakEvent } from './table/durakEffects.ts';
+import { react, resetEmotes } from './table/emotes.ts';
 import { layout, updateLayout } from './table/layout.ts';
 
 /** Partie auf dem Server. Raum und Verbindung verwaltet net/online.ts. */
@@ -52,7 +53,7 @@ function closeTable(): void {
   app.conn?.close();
   app.conn = null; app.view = null; app.sel = [];
   clearCards();
-  resetEffects();
+  resetEffects(); resetEmotes();
   setAmbience(false);
 }
 
@@ -74,6 +75,7 @@ let finale = false;
 
 function receive(msg: ServerMessage): void {
   if (msg.type === 'error') { play('ungueltig'); return; }
+  if (msg.event) react(msg.event, msg.view);
   if (msg.view.mode === 'durak') { receiveDurak(msg); return; }
   if (msg.view.mode === 'arschloch') { receiveArschloch(msg); return; }
   const old = table(), wasMyTurn = old?.myTurn ?? false, { event } = msg;

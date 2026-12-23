@@ -10,6 +10,7 @@ import { hoveredArschlochCard, updateArschlochTargets } from './table/arschlochC
 import { hoveredCard, joltPile, updateTargets } from './table/cards.ts';
 import { hoveredDurakCard, updateDurakTargets } from './table/durakCards.ts';
 import { drawEffects, resetEffects, shakeAmount } from './table/effects.ts';
+import { drawEmotes, resetEmotes } from './table/emotes.ts';
 import { layout, updateLayout } from './table/layout.ts';
 import { drawArschlochHud } from './ui/arschlochHud.ts';
 import { drawDurakHud } from './ui/durakHud.ts';
@@ -32,7 +33,7 @@ function frame(time: number): void {
   requestAnimationFrame(frame);
   // Tab war im Hintergrund: Verpasstes nicht nachspielen, sondern gleich den aktuellen Stand zeigen
   const missed = time - prev > 500;
-  if (missed) resetEffects();
+  if (missed) { resetEffects(); resetEmotes(); }
   const dt = Math.max(0, Math.min(0.05, (time - prev) / 1000));
   prev = time; app.now += dt;
   ui.clearRect(0, 0, size.W, size.H);
@@ -62,6 +63,7 @@ function frame(time: number): void {
   }
   updateShowcase(!view && app.screen === 'menu' && !online.room, dt);
   if (view?.status !== 'end') drawEffects(dt);
+  if (view?.status === 'game') drawEmotes(view);
   if (!view && online.room) drawLobby(online.room);
   else if (!view && app.screen === 'online') drawOnline();
   else if (!view) drawMenu();
