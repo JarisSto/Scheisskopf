@@ -7,7 +7,7 @@ import { type Setting, settings } from '../settings.ts';
 
 const ROWS: [Setting, string, string][] = [
   ['sound', 'Ton', 'Geräusche und Kneipe'],
-  ['voices', 'Ansagen', 'Stimmen bei Sonderkarten'],
+  ['voices', 'Ansagen', 'Spielwahl und Sonderkarten'],
   ['shouts', 'Ausrufe', 'Einblendungen und Sprüche'],
   ['effects', 'Effekte', 'Funken, Wackeln, Blitze'],
 ];

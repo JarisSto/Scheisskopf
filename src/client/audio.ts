@@ -1,4 +1,5 @@
 /** Ton: lädt die Dateien aus sounds/, gleicht ihre Lautstärke an und spielt sie ab. */
+import type { Mode } from '../shared/protocol.ts';
 import { settings } from './settings.ts';
 import { SOUND_FILES, type SoundName } from './sounds/index.ts';
 
@@ -8,7 +9,7 @@ export type Special = Extract<SoundName, `ansage-${string}-1`> extends `ansage-$
 
 interface Clip { buffer: AudioBuffer; gain: number; start: number }
 
-const LOUDNESS = 0.2, VOICE = 1.2, AMBIENCE = 0.16, AMBIENCE_FILE: SoundName = 'kneipe-schleife';
+const LOUDNESS = 0.2, VOICE = 1.2, MODE_VOICE = 1.5, AMBIENCE = 0.16, AMBIENCE_FILE: SoundName = 'kneipe-schleife';
 /** Abweichungen von der einheitlichen Lautstärke */
 const MIX: Partial<Record<SoundName, number>> = {
   'karte-waehlen': 0.4, 'nachziehen': 0.4, 'austeilen': 0.7, 'ungueltig': 0.5, 'du-bist-dran': 0.6, 'abstimmung': 0.6, 'gegner-fertig': 0.7, 'bombe': 1.4,
@@ -17,14 +18,15 @@ const MIX: Partial<Record<SoundName, number>> = {
 let ac: AudioContext | null = null, master: GainNode | null = null;
 let ambient = false;
 let ambience: GainNode | null = null;
-let speaking: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+/** Laufende Ansage, bei der Spielwahl samt Paukenschlag */
+let speaking: { src: AudioBufferSourceNode; gain: GainNode }[] = [];
+let hall: ConvolverNode | null = null;
 const clips = new Map<SoundName, Clip>();
 
 function hush(): void {
-  if (!speaking || !ac) return;
-  speaking.gain.gain.setTargetAtTime(0, ac.currentTime, 0.03);
-  speaking.src.stop(ac.currentTime + 0.2);
-  speaking = null;
+  if (!ac) return;
+  for (const { src, gain } of speaking) { gain.gain.setTargetAtTime(0, ac.currentTime, 0.03); src.stop(ac.currentTime + 0.2); }
+  speaking = [];
 }
 
 /** Nach einer Änderung der Einstellungen aufrufen */
@@ -92,7 +94,29 @@ export function play(name: SoundName, delay = 0): void { start(name, delay, 1); 
 export function announce(name: Special, voice: 1 | 2 | 3 | 4): void {
   start(name, 0, 0.6);
   hush();
-  if (settings.voices) speaking = start(`ansage-${name}-${voice}`, 0.2, VOICE);
+  if (settings.voices) speaking = [start(`ansage-${name}-${voice}`, 0.2, VOICE)].filter(s => s !== null);
+}
+
+/** Hall einer großen Arena: ausklingendes Rauschen als Impulsantwort */
+function arena(ctx: AudioContext, out: AudioNode): ConvolverNode {
+  const sec = 1.8, buffer = ctx.createBuffer(2, ctx.sampleRate * sec, ctx.sampleRate), node = ctx.createConvolver(), wet = ctx.createGain();
+  for (const ch of [0, 1]) { const d = buffer.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 4; }
+  node.buffer = buffer;
+  wet.gain.value = 0.45;
+  node.connect(wet).connect(out);
+  return node;
+}
+
+/** Spielwahl im Menü: Der Ansager ruft den Namen in die Arena, dazu ein Paukenschlag. */
+export function announceMode(mode: Mode): void {
+  if (!ac || !master || !settings.voices) return;
+  // Der erste Klick auf der Seite gibt den Ton erst frei, das dauert einen Moment
+  if (ac.state !== 'running') { void ac.resume().then(() => { if (ac?.state === 'running') announceMode(mode); }); return; }
+  hush();
+  hall ??= arena(ac, master);
+  const voice = start(`modus-${mode}`, 0.12, MODE_VOICE);
+  voice?.gain.connect(hall);
+  speaking = [start('du-bist-fertig', 0, 0.6), voice].filter(s => s !== null);
 }
 
 /** Kneipengeräusche im Hintergrund, solange man am Tisch sitzt */

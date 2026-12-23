@@ -56,12 +56,20 @@ const SOUNDS: Sound[] = [
   { name: 'kneipe-schleife', group: 'Atmosphäre', when: 'Leise im Hintergrund während der Partie, als Endlosschleife', sec: 15, loop: true, prompt: `Cozy tavern room at night, clearly audible crackling fireplace, low murmur of men in the background, occasional mug on a wooden table. Calm seamless ambience, no music, no clear speech.` },
 ];
 
+/**
+ * Ansagen bei der Spielwahl im Menü, gerufen wie vom Ansager eines Kampfspiels. Schlag und Hall kommen erst im Client dazu (audio.ts).
+ */
+const MODE_CALLS = [
+  { name: 'modus-scheisskopf', when: 'Scheißkopf im Menü gewählt', say: 'SCHEIẞKOPF!', tone: 'booming, epic fighting game announcer, shouting' },
+  { name: 'modus-durak', when: 'Durak im Menü gewählt', say: 'Durak!', tone: 'deep, powerful announcer, short and punchy' },
+];
+
 /** Eine zu erzeugende Datei: Geräusch oder Ansage */
 interface Job { name: string; url: string; body: object }
-const JOBS: Job[] = SOUNDS.flatMap(s => [
+const JOBS: Job[] = [...SOUNDS.flatMap(s => [
   { name: s.name, url: 'sound-generation', body: { text: s.prompt, duration_seconds: s.sec, prompt_influence: 0.5, model_id: 'eleven_text_to_sound_v2', loop: s.loop ?? false } },
   ...(s.say ? VOICES.map((v, i) => ({ name: `ansage-${s.name}-${i + 1}`, url: `text-to-speech/${v.id}`, body: { text: `[${s.tone ?? 'casual, relaxed, deadpan'}] ${s.say}`, model_id: 'eleven_v3', language_code: s.lang ?? 'de' } })) : []),
-]);
+]), ...MODE_CALLS.map(c => ({ name: c.name, url: `text-to-speech/${VOICES[0]!.id}`, body: { text: `[${c.tone}] ${c.say}`, model_id: 'eleven_v3', language_code: 'de' } }))];
 
 const [keyFile, ...only] = process.argv.slice(2);
 const unknown = only.filter(n => n !== 'alle' && !JOBS.some(j => j.name === n));
@@ -111,6 +119,8 @@ for (const s of SOUNDS) {
   const button = (label: string, ...names: string[]) => `<button data-play="${names.join(' ')}">${label}</button>`;
   html += `<div><b>${s.name}</b><span>${s.when}${s.say ? `<br><i>„${s.say}“</i>` : ''}</span><p>${s.say ? VOICES.map((v, i) => button(v.label, s.name, `ansage-${s.name}-${i + 1}`)).join('') + button('Nur Sound', s.name) : button('Abspielen', s.name)}</p></div>`;
 }
+html += '<h2>Spielwahl</h2>';
+for (const c of MODE_CALLS) if (data[c.name]) html += `<div><b>${c.name}</b><span>${c.when}<br><i>„${c.say}“</i></span><p><button data-play="du-bist-fertig ${c.name}">Abspielen</button></p></div>`;
 /** Läuft im Browser: gleicht Lautstärke an und überspringt Stille am Anfang */
 const player = `
 const DATA = ${JSON.stringify(data)}, LOOPS = ${JSON.stringify(SOUNDS.filter(s => s.loop).map(s => s.name))}, cache = {};

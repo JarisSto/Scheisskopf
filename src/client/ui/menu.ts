@@ -2,6 +2,7 @@ import { maxPlayers, MODE_NAME, MODES } from '../../shared/modes.ts';
 import type { Mode } from '../../shared/protocol.ts';
 import { decksFor } from '../../shared/rules.ts';
 import { app, calm } from '../app.ts';
+import { announceMode } from '../audio.ts';
 import { openOverlay, startLocalGame } from '../controller.ts';
 import { art } from '../render/art.ts';
 import { CardView } from '../render/cardView.ts';
@@ -21,6 +22,7 @@ for (const v of Object.values(SHOWCASE).flat()) v.place(false, 0);
 let shown = 0;
 
 function setMode(mode: Mode): void {
+  announceMode(mode);
   if (mode === app.mode) return;
   SHOWCASE[app.mode].forEach((v, i) => v.place(false, i));
   app.mode = mode; shown = 0;
