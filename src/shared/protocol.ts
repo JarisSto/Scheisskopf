@@ -39,7 +39,9 @@ export type ArschlochAction =
   | { type: 'play'; cards: number[] }
   /** Bis zum nächsten Stich aussetzen */
   | { type: 'pass' }
-  /** Kartentausch: diese Karten abgeben */
+  /** Kartentausch: einmal nach einem Wert fragen */
+  | { type: 'ask'; r: number }
+  /** Kartentausch: dafür diese Karten zurückgeben */
   | { type: 'give'; cards: number[] };
 
 export type Action = GameAction | DurakAction | ArschlochAction | { type: 'vote'; decks: 1 | 2 };
@@ -63,6 +65,8 @@ export type DurakEvent =
   | { type: 'beaten' | 'pickUp'; seat: number; count: number; finished: number[] };
 
 export type ArschlochEvent =
+  /** seat fragt to nach r und bekommt count Karten, 0 = Pech gehabt */
+  | { type: 'ask'; seat: number; to: number; r: number; count: number }
   | { type: 'give'; seat: number; to: number; count: number }
   | { type: 'lay'; seat: number; count: number; r: number; first: boolean; done: boolean }
   | { type: 'pass'; seat: number }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { arschlochBot } from '../src/shared/arschloch/bot.ts';
 import { applyArschloch, createArschloch, finishTrick } from '../src/shared/arschloch/game.ts';
-import { arschlochActors, canPlayCards, fitsTrick, strength, titleOf, trickOver } from '../src/shared/arschloch/rules.ts';
+import { arschlochActors, canPlayCards, fitsTrick, titleOf, trickOver } from '../src/shared/arschloch/rules.ts';
 import { ArschlochSession } from '../src/shared/arschloch/session.ts';
 import type { ArschlochState } from '../src/shared/arschloch/state.ts';
 import { maskArschloch } from '../src/shared/arschloch/view.ts';
@@ -79,19 +79,49 @@ describe('Stich', () => {
 });
 
 describe('Tausch', () => {
-  test('die besten Karten gehen an den Präsidenten, er gibt beliebige zurück, dann kommt das Arschloch raus', () => {
-    const g = createArschloch(4, [2, 0, 1, 3], seeded(5)), [big, small] = g.swaps;
-    expect([big!.high, big!.low, big!.count, small!.high, small!.low, small!.count]).toEqual([2, 3, 2, 0, 1, 1]);
-    const worst = Math.min(...big!.got.map(c => strength(c.r)));
-    expect(g.players[3]!.hand.every(c => strength(c.r) <= worst)).toBe(true);
+  const setup = () => {
+    const g = table([3, 4, 5], [6, 7, 8], [14, 14, 14]);
+    return Object.assign(g, { cur: -1, phase: 'swap', prev: [0, 1, 2], swaps: [{ high: 0, low: 2, count: 2, ask: 0, got: [], given: [] }] } as Partial<ArschlochState>);
+  };
+  const ranks = (g: ArschlochState, seat: number) => g.players[seat]!.hand.map(c => c.r);
+  test('der Präsident fragt nach einem Wert, bekommt bis zu 2 und gibt genauso viele zurück', () => {
+    const g = setup();
+    expect(() => applyArschloch(g, 0, { type: 'give', cards: ids(g, 0, 3, 4) })).toThrow(RuleError); // erst fragen
+    expect(() => applyArschloch(g, 2, { type: 'ask', r: 14 })).toThrow(RuleError);
+    expect(applyArschloch(g, 0, { type: 'ask', r: 14 })).toMatchObject({ to: 2, r: 14, count: 2 });
+    expect([ranks(g, 0), ranks(g, 2), arschlochActors(g)]).toEqual([[3, 4, 5, 14, 14], [14], [0]]);
+    expect(() => applyArschloch(g, 0, { type: 'ask', r: 13 })).toThrow(RuleError);
+    applyArschloch(g, 0, { type: 'give', cards: ids(g, 0, 3, 4) });
+    expect([ranks(g, 0), ranks(g, 2), g.phase, g.cur]).toEqual([[5, 14, 14], [14, 3, 4], 'play', 2]);
+  });
+  test('hat das Arschloch nur eine, geht auch nur eine zurück', () => {
+    const g = setup();
+    g.players[2]!.hand[0] = { ...g.players[2]!.hand[0]!, r: 2 };
+    applyArschloch(g, 0, { type: 'ask', r: 2 });
+    expect(() => applyArschloch(g, 0, { type: 'give', cards: ids(g, 0, 3, 4) })).toThrow(RuleError);
+    applyArschloch(g, 0, { type: 'give', cards: ids(g, 0, 3) });
+    expect(g.phase).toBe('play');
+  });
+  test('daneben gefragt: kein zweiter Versuch, der Tausch fällt aus', () => {
+    const g = setup();
+    expect(applyArschloch(g, 0, { type: 'ask', r: 2 })).toMatchObject({ count: 0 });
+    expect([ranks(g, 0), ranks(g, 2), g.phase, g.cur]).toEqual([[3, 4, 5], [14, 14, 14], 'play', 2]);
+    expect(() => applyArschloch(g, 0, { type: 'ask', r: 14 })).toThrow(RuleError);
+  });
+  test('ab 4 Spielern fragen Präsident und Vizepräsident unabhängig voneinander', () => {
+    const g = createArschloch(4, [2, 0, 1, 3], seeded(5));
+    expect(g.swaps.map(s => [s.high, s.low, s.count])).toEqual([[2, 3, 2], [0, 1, 1]]);
     expect(arschlochActors(g)).toEqual([2, 0]);
-    for (const seat of [0, 2]) applyArschloch(g, seat, arschlochBot(maskArschloch(g, seat), seat));
+    for (const seat of [0, 2]) while (arschlochActors(g).includes(seat)) applyArschloch(g, seat, arschlochBot(maskArschloch(g, seat), seat));
     expect([g.phase, g.cur]).toEqual(['play', 3]);
     expect(g.players.map(p => p.hand.length)).toEqual([13, 13, 13, 13]);
   });
   test('zu dritt tauschen nur Präsident und Arschloch', () => expect(createArschloch(3, [0, 1, 2], seeded(1)).swaps).toHaveLength(1));
   test('Unbeteiligte sehen die Karten nicht', () => {
     const g = createArschloch(4, [0, 1, 2, 3], seeded(5));
+    const { r } = g.players[3]!.hand[0]!;
+    applyArschloch(g, 0, { type: 'ask', r });
+    expect(g.swaps[0]!.got.length).toBeGreaterThan(0);
     expect(maskArschloch(g, 1).swaps[0]!.got.every(c => c.r === 0)).toBe(true);
     expect(maskArschloch(g, 3).swaps[0]!.got.every(c => c.r > 0)).toBe(true);
   });
@@ -126,7 +156,7 @@ test('1.000 Bot-Runden enden, ohne Karten zu verlieren', () => {
 test('kaputte Eingaben ändern nichts', () => {
   for (const prev of [[], [2, 0, 1]]) {
     const g = createArschloch(3, prev, seeded(4)), before = JSON.stringify(g), a = g.players[0]!.hand[0]!.id;
-    const bad: unknown[] = [{}, { type: 'play' }, { type: 'play', cards: [] }, { type: 'play', cards: [a, a] }, { type: 'play', cards: [999] }, { type: 'pass' }, { type: 'give' }, { type: 'give', cards: [a, a] }, { type: 'give', cards: [a] }, { type: 'take' }];
+    const bad: unknown[] = [{}, { type: 'play' }, { type: 'play', cards: [] }, { type: 'play', cards: [a, a] }, { type: 'play', cards: [999] }, { type: 'pass' }, { type: 'give' }, { type: 'give', cards: [a, a] }, { type: 'give', cards: [a] }, { type: 'take' }, { type: 'ask' }, { type: 'ask', r: 1 }, { type: 'ask', r: 2.5 }, { type: 'ask', r: '14' }];
     for (const x of bad) for (const seat of [0, 1, 2]) expect(() => applyArschloch(g, seat, x as never)).toThrow(RuleError);
     expect(JSON.stringify(g)).toBe(before);
   }

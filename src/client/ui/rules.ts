@@ -32,7 +32,7 @@ const RULES: Record<Mode, [string, string][]> = { scheisskopf: [
   ['Legen', 'Wer rauskommt, legt eine Karte oder mehrere vom selben Wert. Die anderen müssen genauso viele mit höherem Wert legen oder passen.'],
   ['Passen', 'Geht jederzeit, auch wenn du könntest. Du bist dann bis zum nächsten Stich raus.'],
   ['Stich', 'Will niemand mehr, kommen die Karten weg. Wer zuletzt gelegt hat, kommt raus. Eine 2 beendet den Stich sofort.'],
-  ['Tausch', 'Vor jeder weiteren Runde gibt das Arschloch dem Präsidenten seine 2 besten Karten und bekommt 2 beliebige zurück. Ab 4 Spielern tauschen die beiden Vizes genauso eine Karte.'],
+  ['Tausch', 'Vor jeder weiteren Runde fragt der Präsident das Arschloch einmal nach einem Wert. Er bekommt bis zu 2 davon und gibt gleich viele zurück. Hat es keine, gibt es nichts. Ab 4 Spielern tauschen die Vizes genauso eine Karte.'],
 ] };
 
 export function drawRules(): void {

@@ -26,6 +26,8 @@ export const app = {
   cards: new Map<number, CardView>(),
   /** IDs der ausgewählten Karten */
   sel: [] as number[],
+  /** Arschloch: Wert, nach dem ich beim Tausch fragen will, 0 = keiner */
+  ask: 0,
 };
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

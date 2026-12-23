@@ -2,7 +2,7 @@ import { app } from './app.ts';
 import { play, unlockAudio } from './audio.ts';
 import { changeSetting, clickCard, layArschloch, layDurak, laySelection, openOverlay } from './controller.ts';
 import { canvas, size } from './render/stage.ts';
-import { hoveredButton, mainButton, mouse } from './render/widgets.ts';
+import { hoveredButton, mainButton, mouse, spaceButton } from './render/widgets.ts';
 import { overDurakTable } from './ui/durakHud.ts';
 import { settings } from './settings.ts';
 import { hoveredArschlochCard } from './table/arschlochCards.ts';
@@ -33,6 +33,6 @@ export function initInput(): void {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === 'Escape') { if (app.overlay) openOverlay(null); else if (app.view) app.sel = []; else app.screen = 'menu'; }
     else if (e.key === 'm') changeSetting('sound', !settings.sound);
-    else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); unlockAudio(); mainButton()?.fn(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); unlockAudio(); (e.key === ' ' ? spaceButton() : mainButton())?.fn(); }
   });
 }

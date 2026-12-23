@@ -7,11 +7,23 @@ import { size, ui } from './stage.ts';
 /** Mausposition in Spielpixeln */
 export const mouse = { x: -99, y: -99 };
 
-export interface Button { x: number; y: number; w: number; h: number; fn: () => void; on: boolean; main: boolean }
+export interface Button { x: number; y: number; w: number; h: number; fn: () => void; on: boolean; main: boolean; /** Der Knopf für den eigenen Zug, auch mit der Leertaste */ space: boolean }
 /** Knöpfe des aktuellen Bildes. Werden beim Zeichnen angemeldet. */
 let buttons: Button[] = [];
 export const clearButtons = () => { buttons = []; for (const f of fields.values()) f.used = false; };
 export const mainButton = () => buttons.find(b => b.main && b.on);
+/** Knopf für die Leertaste: der eigene Zug, sonst der Hauptknopf des Fensters */
+export const spaceButton = () => buttons.find(b => b.space && b.on) ?? mainButton();
+
+/** Mit Maus gibt es wohl auch eine Tastatur */
+const desktop = matchMedia('(hover: hover) and (pointer: fine)');
+
+/** Kleine Leertaste, 13x9 */
+function spaceKey(x: number, y: number, col: string): void {
+  ui.fillStyle = col;
+  ui.fillRect(x + 1, y, 11, 1); ui.fillRect(x + 1, y + 8, 11, 1); ui.fillRect(x, y + 1, 1, 7); ui.fillRect(x + 12, y + 1, 1, 7);
+  ui.fillRect(x + 3, y + 3, 1, 3); ui.fillRect(x + 9, y + 3, 1, 3); ui.fillRect(x + 3, y + 5, 7, 1);
+}
 
 const inside = (b: { x: number; y: number; w: number; h: number }) => mouse.x >= b.x && mouse.x < b.x + b.w && mouse.y >= b.y && mouse.y < b.y + b.h;
 export const hoveredButton = () => buttons.find(inside);
@@ -23,8 +35,8 @@ export function box(x: number, y: number, w: number, h: number, fill: string, li
 
 const LIGHT: ReadonlySet<string> = new Set([C.amber, C.leaf, C.teal, C.sand, C.skin]);
 
-export function button(x: number, y: number, w: number, h: number, label: string, fn: () => void, { on = true, main = false, col = C.amber as string, icon = null as ArtName | null, /** Schrift nie vergrößern, damit Knöpfe einer Reihe gleich aussehen */ small = false } = {}): void {
-  const b = { x: Math.round(x), y: Math.round(y), w, h, fn, on, main };
+export function button(x: number, y: number, w: number, h: number, label: string, fn: () => void, { on = true, main = false, col = C.amber as string, icon = null as ArtName | null, /** Schrift nie vergrößern, damit Knöpfe einer Reihe gleich aussehen */ small = false, space = false } = {}): void {
+  const b = { x: Math.round(x), y: Math.round(y), w, h, fn, on, main, space };
   buttons.push(b);
   const hot = on && inside(b), light = LIGHT.has(col), dy = hot ? 1 : 0;
   const base = !on ? C.plum : hot ? shade(col, 0.18) : col;
@@ -33,13 +45,16 @@ export function button(x: number, y: number, w: number, h: number, label: string
   ui.fillStyle = shade(base, on ? 0.35 : 0.1); ui.fillRect(b.x + 2, b.y + dy + 1, w - 4, 1);
   ui.fillStyle = shade(base, -0.25); ui.fillRect(b.x + 1, b.y + dy + h - 3, w - 2, 2);
   if (icon) { const a = ART[icon], z = h >= 30 ? 2 : 1; art(ui, icon, b.x + Math.round((w - a[0]!.length * z) / 2), b.y + dy + Math.round((h - 1 - a.length * z) / 2), z, light ? C.ink : C.cream); return; }
-  const k = !small && h >= 30 && (w >= 80 || label.length === 1) && textW(label, 2) <= w - 12 ? 2 : 1;
-  text(ui, label, b.x + w / 2, b.y + dy + Math.round((h - 1 - 7 * k) / 2), { k, a: 0.5, col: on ? (light ? C.ink : C.cream) : C.mauve });
+  const key = space && desktop.matches ? 17 : 0; // Platz für das Zeichen der Leertaste
+  const k = !small && h >= 30 && (w >= 80 || label.length === 1) && textW(label, 2) + key <= w - 12 ? 2 : 1;
+  const ink = on ? (light ? C.ink : C.cream) : C.mauve;
+  text(ui, label, b.x + (w - key) / 2, b.y + dy + Math.round((h - 1 - 7 * k) / 2), { k, a: 0.5, col: ink });
+  if (key) spaceKey(Math.round(b.x + (w - key + textW(label, k)) / 2) + 4, b.y + dy + Math.round((h - 10) / 2), ink);
 }
 
 /** Klickfläche ohne eigenes Bild, z. B. ein Kartenplatz. Rückgabe: Maus ist darüber. */
 export function hotspot(x: number, y: number, w: number, h: number, fn: () => void): boolean {
-  const b = { x, y, w, h, fn, on: true, main: false };
+  const b = { x, y, w, h, fn, on: true, main: false, space: false };
   buttons.push(b);
   return inside(b);
 }
