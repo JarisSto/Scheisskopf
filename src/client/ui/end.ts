@@ -10,7 +10,7 @@ import { button, panel } from '../render/widgets.ts';
 
 export function drawEnd(view: TableView): void {
   const { me } = view, g = (view.durak ?? view.game)!, title = view.durak ? 'Durak' : 'Scheißkopf', draw = g.loser < 0;
-  const { W } = size, bh = size.tall ? size.tap : 18, h = 56 + bh + g.ranking.length * 15, { x, y } = panel(Math.min(size.tall ? 274 : 250, W - 8), h), lost = g.loser === me;
+  const { W } = size, bh = size.big ? size.tap : 18, h = 56 + bh + g.ranking.length * 15, { x, y } = panel(Math.min(size.big ? 274 : 250, W - 8), h), lost = g.loser === me;
   text(ui, lost ? `Du ${title}!` : draw ? 'Unentschieden' : g.ranking[0] === me ? 'Gewonnen!' : 'Davongekommen', W / 2, y + 12, { k: 2, a: 0.5, col: lost ? C.red : C.amber });
   g.ranking.forEach((seat, i) => {
     const yy = y + 38 + i * 15;

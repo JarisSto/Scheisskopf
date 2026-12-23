@@ -8,7 +8,7 @@ import { size, ui } from '../render/stage.ts';
 import { button, panel } from '../render/widgets.ts';
 
 export function drawVote(view: TableView): void {
-  const { W } = size, { y } = panel(Math.min(270, W - 8), size.tall ? 132 + size.tap : 150), n = view.seats.length, bw = size.tall ? 110 : 84, bh = size.tall ? size.tap : 20;
+  const { W } = size, { y } = panel(Math.min(270, W - 8), size.big ? 132 + size.tap : 150), n = view.seats.length, bw = size.big ? 110 : 84, bh = size.big ? size.tap : 20;
   text(ui, 'Abstimmung', W / 2, y + 12, { k: 2, a: 0.5, col: C.amber });
   text(ui, `${n} Spieler: Mit wie vielen Decks?`, W / 2, y + 36, { a: 0.5 });
   view.seats.forEach((s, i) => {
