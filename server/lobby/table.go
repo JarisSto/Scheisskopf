@@ -3,6 +3,7 @@ package lobby
 import (
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"scheisskopf/arschloch"
@@ -276,6 +277,21 @@ func (t *table) done(seat int) bool {
 		return t.arschloch.Players[seat].Done
 	}
 	return t.game.Players[seat].Done
+}
+
+// waitsFor: Ohne diesen Menschen geht es nicht weiter.
+func (t *table) waitsFor(seat int) bool {
+	switch {
+	case t.seats[seat].Bot:
+		return false
+	case t.status == "vote":
+		return t.votes[seat] == nil
+	case t.mode == modeDurak:
+		return slices.Contains(t.durak.Actors(), seat)
+	case t.mode == modeArschloch:
+		return slices.Contains(t.arschloch.Actors(), seat)
+	}
+	return t.game.Phase == game.Play && t.game.Cur == seat
 }
 
 func (t *table) viewFor(seat int) view {

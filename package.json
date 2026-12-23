@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun scripts/dev.ts",
-    "build": "rm -rf dist && bun build src/client/index.html src/client/regeln/index.html src/client/impressum/index.html src/client/datenschutz/index.html --production --outdir=dist && cp src/client/static/* dist/",
+    "build": "rm -rf dist && bun build src/client/index.html src/client/regeln/index.html src/client/impressum/index.html src/client/datenschutz/index.html --production --outdir=dist && cp src/client/static/* dist/ && bun scripts/sw.ts",
     "start": "cd server && STATIC_DIR=../dist PORT=3000 go run .",
     "test": "bun test && cd server && go test ./...",
     "typecheck": "tsc --noEmit",

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	webpush "github.com/SherClockHolmes/webpush-go"
+
 	"scheisskopf/arschloch"
 	"scheisskopf/durak"
 	"scheisskopf/game"
@@ -53,7 +55,10 @@ type player struct {
 	token, name string
 	conn        *client // nil = gerade nicht verbunden
 	room        *room
-	drops       int // Anzahl Abbrüche, entwertet alte Fristen
+	drops       int                   // Anzahl Abbrüche, entwertet alte Fristen
+	away        bool                  // verbunden, aber die App ist nicht zu sehen
+	sub         *webpush.Subscription // nil = will keine Mitteilungen
+	origin      string                // Adresse, unter der er das Spiel geöffnet hat
 }
 
 type seat struct {
@@ -63,6 +68,8 @@ type seat struct {
 	// token bleibt nach dem Verlassen einer laufenden Partie stehen, damit man zurückkommen kann
 	token string
 	p     *player // nil bei Bots und wenn der Mensch gegangen ist
+	// asked: Das Spiel wartet schon auf diesen Platz
+	asked bool
 }
 
 type room struct {
@@ -84,10 +91,14 @@ type Hub struct {
 	Grace time.Duration
 	// Scale: 1 = normales Tempo, kleiner = schneller (Tests)
 	Scale float64
+	// pushKey: öffentlicher Schlüssel für die Clients, push verschickt eine Mitteilung
+	pushKey string
+	push    func(sub *webpush.Subscription, origin, text string)
 }
 
 func NewHub() *Hub {
-	return &Hub{players: map[string]*player{}, names: map[string]*player{}, Grace: 20 * time.Second, Scale: 1}
+	s := newPusher()
+	return &Hub{players: map[string]*player{}, names: map[string]*player{}, Grace: 20 * time.Second, Scale: 1, pushKey: s.public, push: s.send}
 }
 
 type roomSeat struct {
@@ -152,8 +163,8 @@ func (h *Hub) hello(c *client, name, token string) (*player, error) {
 		p.conn.send(msg{"type": "replaced"})
 		p.conn.close()
 	}
-	p.conn = c
-	c.send(msg{"type": "welcome", "name": p.name})
+	p.conn, p.away, p.origin = c, false, c.origin
+	c.send(msg{"type": "welcome", "name": p.name, "pushKey": h.pushKey})
 	r := p.room
 	if r == nil {
 		c.send(msg{"type": "room", "room": nil})
@@ -403,6 +414,7 @@ func (h *Hub) start(p *player) error {
 				s.p.conn.send(msg{"type": "update", "view": t.viewFor(i), "event": ev})
 			}
 		}
+		h.alert(r, t, ev)
 	}
 	r.table = t
 	h.sendRoom(r)

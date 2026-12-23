@@ -46,3 +46,5 @@ await Bun.write(`${DIR}/icon-192.png`, png(192, 11, C.plum));
 await Bun.write(`${DIR}/icon-512.png`, png(512, 30, C.plum));
 // Android schneidet bis auf einen Kreis mit 80 % Durchmesser zu
 await Bun.write(`${DIR}/icon-maskable-512.png`, png(512, 19, C.plum));
+// Statusleiste von Android bei Mitteilungen: Nur die Deckkraft zählt
+await Bun.write(`${DIR}/badge.png`, png(96, 6, null));

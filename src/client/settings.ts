@@ -10,6 +10,8 @@ export const settings = {
   shouts: true,
   /** Partikel, Wackeln, Blitze, Druckwellen, Federn der Karten */
   effects: true,
+  /** Mitteilungen, wenn man online dran ist. Dazu muss auch der Browser sie erlauben. */
+  push: false,
 };
 export type Setting = keyof typeof settings;
 

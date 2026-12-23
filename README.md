@@ -44,6 +44,17 @@ Ein nginx ist als Einziges von außen erreichbar. Er liefert den Client aus und 
 - Alles liegt im Arbeitsspeicher. Ein Neustart des Servers beendet laufende Partien.
 - Es gibt noch kein Zeitlimit pro Zug.
 
+## Als App installieren
+
+Das Spiel ist eine PWA. Nötig ist **HTTPS**, nur `localhost` geht auch ohne. Der nginx im Docker spricht selbst nur http, davor gehört also ein Proxy mit Zertifikat (Caddy, Traefik, Cloudflare). Er muss den Header `Host` durchreichen.
+
+- **Android (Chrome):** Menü ⋮, dann „App installieren“.
+- **iPhone und iPad (Safari, ab iOS 16.4 mit Mitteilungen):** Teilen, dann „Zum Home-Bildschirm“.
+
+Gegen Bots läuft die App auch offline. **Mitteilungen** schaltet jeder selbst in den Einstellungen ein, auf iOS erst in der installierten App. Sie kommen, wenn eine Online-Partie losgeht oder man dran ist und die App nicht offen hat. Einzurichten ist nichts: Der Server erzeugt seinen Schlüssel beim Start, die Clients melden sich danach neu an. Er muss dafür die Push-Dienste von Google, Apple, Mozilla und Microsoft erreichen.
+
+In `bun run dev` gibt es keinen Service Worker. Zum Ausprobieren `bun run build` und `bun run start`.
+
 ## Aufbau
 
 ```
@@ -51,7 +62,7 @@ server/       Go-Backend
   game/         Regeln, Spielstand, Bots von Scheißkopf
   durak/        dasselbe für Durak
   arschloch/    dasselbe für Arschloch
-  lobby/        Tisch (Ablauf, Tempo), Räume, WebSocket
+  lobby/        Tisch (Ablauf, Tempo), Räume, WebSocket, Mitteilungen (push)
 src/shared/   Spiellogik im Client, für Bot-Partien ohne Server und für Hinweise beim Legen
   cards, state      Karten und Spielstand (reine Daten)
   rules, game, bot  Regeln, Aktionen, Bots
@@ -65,11 +76,12 @@ src/client/
   app, controller, input   Zustand, Züge, Maus und Tastatur
   settings          Ton, Ansagen, Ausrufe, Effekte an oder aus (localStorage)
   audio, sounds/    Ton abspielen, Tondateien (erzeugt)
-  net/              local: Tisch im Browser, online: Verbindung zum Server
+  net/              local: Tisch im Browser, online: Verbindung zum Server, push: Mitteilungen
+  sw.js             Service Worker: offline, Mitteilungen anzeigen
   render/           Three.js, Tisch, Karten, 3D-Titel, Schrift, Knöpfe, Textfelder
   table/            Kartenpositionen, Ruhelage der Karten im Stapel (pile) und Effekte
   ui/               Menü, Online und Lobby, Abstimmung, Spielanzeige, Regeln, Einstellungen, Ende
-scripts/      dev (Start von allem), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs)
+scripts/      dev (Start von allem), sw (Service Worker beim Build), icons (Favicon und App-Symbole), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs)
 sounds/       Seite zum Probehören
 docker/       nginx
 ```
