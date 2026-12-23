@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"math/rand/v2"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"scheisskopf/durak"
 	"scheisskopf/game"
 )
 
@@ -101,6 +103,20 @@ func (c *tester) wantErr(want error) {
 }
 
 func (c *tester) noSecrets() {
+	if d := c.view.Durak; d != nil {
+		for i, x := range d.Draw {
+			if (i == 0) != (x.R != 0) {
+				c.t.Error("Nachziehstapel falsch verdeckt")
+			}
+		}
+		for i, p := range d.Players {
+			for _, x := range p.Hand {
+				if (i == c.view.Me) != (x.R != 0) {
+					c.t.Error("Hand falsch verdeckt")
+				}
+			}
+		}
+	}
 	g := c.view.Game
 	if g == nil {
 		return
@@ -201,6 +217,80 @@ func TestHostJoinBotsAndFullGame(t *testing.T) {
 	a.view, b.view = nil, nil
 	a.send(`{"type":"start"}`)
 	b.until("neue Partie", func() bool { return b.view != nil && b.view.Status == "vote" })
+}
+
+func (c *tester) playDurak() {
+	last := -1
+	for c.next() {
+		if c.view == nil || c.view.Durak == nil {
+			continue
+		}
+		if c.view.Status == "end" {
+			return
+		}
+		g, me := c.view.Durak, c.view.Me
+		if slices.Contains(g.Actors(), me) && g.Turns != last {
+			last = g.Turns
+			c.act(durak.Bot(g, me))
+		}
+	}
+	c.t.Error("Verbindung weg während der Partie")
+}
+
+func TestDurakModeAndFullGame(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":7,"mode":"durak"}`)
+	a.next()
+	a.until("abgelehnt", func() bool { return len(a.errs) == 1 })
+	a.send(`{"type":"host","max":8}`)
+	a.until("Raum", a.seats(1))
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	b.send(`{"type":"mode","mode":"durak"}`)
+	b.wantErr(errHost)
+	for range 5 {
+		a.send(`{"type":"addBot"}`)
+	}
+	a.until("sieben", a.seats(7))
+	a.send(`{"type":"mode","mode":"durak"}`)
+	a.wantErr(errMany)
+	for range 3 {
+		a.send(`{"type":"remove","seat":2}`)
+	}
+	a.send(`{"type":"mode","mode":"poker"}`)
+	a.wantErr(errNotNow)
+	a.send(`{"type":"mode","mode":"durak"}`)
+	a.until("Durak", func() bool { return a.room.Mode == modeDurak && a.room.Max == 6 && len(a.room.Seats) == 4 })
+	a.send(`{"type":"start"}`)
+
+	done := make(chan bool)
+	go func() { b.playDurak(); done <- true }()
+	a.playDurak()
+	<-done
+	for _, p := range []*tester{a, b} {
+		if p.view.Mode != modeDurak || len(p.view.Durak.Ranking) != 4 {
+			t.Fatalf("nicht zu Ende: %+v", p.view)
+		}
+	}
+}
+
+func TestDurakBotTakesOver(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":2,"mode":"durak"}`)
+	a.until("Raum", a.seats(1))
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	a.send(`{"type":"start"}`)
+	b.until("Karten", func() bool { return b.view != nil })
+	b.ws.CloseNow()
+	a.playDurak()
+	if !a.view.Seats[1].Bot {
+		t.Error("kein Bot übernommen")
+	}
 }
 
 func TestNamesAreUnique(t *testing.T) {

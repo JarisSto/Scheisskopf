@@ -1,23 +1,36 @@
+import { MODE_NAME } from '../../shared/modes.ts';
+import type { Mode } from '../../shared/protocol.ts';
+import { app } from '../app.ts';
 import { openOverlay } from '../controller.ts';
+import { online } from '../net/online.ts';
 import { text, wrap } from '../render/font.ts';
 import { C } from '../render/palette.ts';
 import { size, ui } from '../render/stage.ts';
 import { button, clearButtons, panel } from '../render/widgets.ts';
 
-const RULES: [string, string][] = [
+const RULES: Record<Mode, [string, string][]> = { scheisskopf: [
   ['Ziel', 'Werde erst die Handkarten los, dann die offenen, dann die verdeckten. Der Letzte ist der Scheißkopf.'],
   ['Legen', 'Gleich hoch oder höher, beliebig viele vom selben Wert. Danach wird auf 5 Karten nachgezogen. Kannst du nicht, nimmst du den Stapel.'],
   ['Start', 'Einmal tauschen erlaubt: Handkarte wählen, dann offene Karte anklicken. Wer zuerst eine 4 bis 7 legt, fängt an.'],
   ['2', 'Der Nächste darf alles legen.'], ['3', 'Der Nächste muss auf die Karte darunter antworten.'], ['7', 'Der Nächste muss 7 oder niedriger legen.'],
   ['8', 'Pro 8 setzt ein Spieler aus.'], ['10', 'Stapel weg, du bist nochmal dran.'], ['J', 'Der Nächste nimmt auf. Nur eine 3 leitet weiter.'],
   ['Bombe', '4 gleiche übereinander: Stapel weg, nochmal dran.']
-];
+], durak: [
+  ['Ziel', 'Werde alle Karten los. Wer am Ende als Einziger noch Karten hat, ist der Durak.'],
+  ['Karten', '36 Karten, 6 bis Ass, jeder bekommt 6. Die quer liegende Karte bestimmt den Trumpf. Der niedrigste Trumpf fängt an.'],
+  ['Legen', 'Du greifst deinen linken Nachbarn an, mit einer Karte oder mehreren vom selben Wert.'],
+  ['Abwehr', 'Schlag jede Karte mit einer höheren derselben Farbe oder mit Trumpf. Trumpf schlägt nur ein höherer Trumpf.'],
+  ['Mehr', 'Nachlegen dürfen nur die direkten Nachbarn des Verteidigers, und nur Werte, die schon liegen. Höchstens 6 Angriffskarten und nie mehr, als der Verteidiger Karten hat.'],
+  ['Ende', 'Alles geschlagen: Karten weg, der Verteidiger greift an. Sonst nimmt er alles auf und setzt mit dem Angriff aus.'],
+  ['Ziehen', 'Danach füllen alle auf 6 Karten auf, der Angreifer zuerst, der Verteidiger zuletzt.'],
+] };
 
 export function drawRules(): void {
   clearButtons(); // Knöpfe darunter sperren
-  const bh = size.tall ? size.tap : 17, bw = size.tall ? 150 : 80, w = Math.min(size.W - 12, 430), rows = RULES.map(([title, body]) => ({ title, lines: wrap(body, w - 62) }));
+  const mode = app.view?.mode ?? online.room?.mode ?? app.mode;
+  const bh = size.tall ? size.tap : 17, bw = size.tall ? 150 : 80, w = Math.min(size.W - 12, 430), rows = RULES[mode].map(([title, body]) => ({ title, lines: wrap(body, w - 62) }));
   const h = rows.reduce((sum, r) => sum + r.lines.length * 10 + 5, 0) + 37 + bh, { x, y } = panel(w, h);
-  text(ui, 'So geht es', x + 10, y + 9, { k: 2, col: C.amber });
+  text(ui, `So geht ${MODE_NAME[mode]}`, x + 10, y + 9, { k: 2, col: C.amber });
   let yy = y + 31;
   for (const { title, lines } of rows) {
     text(ui, title, x + 10, yy, { col: C.amber });

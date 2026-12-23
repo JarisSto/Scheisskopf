@@ -12,10 +12,28 @@ import (
 	"sync"
 	"time"
 
+	"scheisskopf/durak"
 	"scheisskopf/game"
 )
 
 const maxRooms = 500
+
+// Spiele, wie Mode in protocol.ts
+const (
+	modeScheisskopf = "scheisskopf"
+	modeDurak       = "durak"
+)
+
+// maxPlayers: 0 = unbekanntes Spiel
+func maxPlayers(mode string) int {
+	switch mode {
+	case modeScheisskopf:
+		return game.MaxPlayers
+	case modeDurak:
+		return durak.MaxPlayers
+	}
+	return 0
+}
 
 var botNames = []string{"Günter", "Uschi", "Kalle", "Rosi", "Horst", "Elke", "Manni"} // Index = Avatar, wie FIGURES im Client
 
@@ -37,6 +55,7 @@ type seat struct {
 }
 
 type room struct {
+	mode  string
 	host  *player
 	max   int
 	seats []*seat
@@ -65,6 +84,7 @@ type roomSeat struct {
 }
 
 type roomInfo struct {
+	Mode   string     `json:"mode"`
 	Me     int        `json:"me"`
 	Host   int        `json:"host"`
 	Max    int        `json:"max"`
@@ -86,6 +106,7 @@ var (
 	errHost    = errors.New("Das darf nur der Host")
 	errInRoom  = errors.New("Du bist schon in einem Spiel")
 	errFew     = errors.New("Mindestens 2 Spieler nötig")
+	errMany    = errors.New("Durak geht nur mit 2 bis 6 Spielern")
 	errServer  = errors.New("Server ist voll, versuch es später")
 )
 
@@ -179,19 +200,38 @@ func (h *Hub) after(d time.Duration, fn func()) {
 
 // ---- Räume ----
 
-func (h *Hub) host(p *player, size int) error {
+func (h *Hub) host(p *player, size int, mode string) error {
 	switch {
 	case p.room != nil:
 		return errInRoom
-	case size < game.MinPlayers || size > game.MaxPlayers:
-		return errors.New("2 bis 8 Spieler")
+	case maxPlayers(mode) == 0:
+		return errNotNow
+	case size < game.MinPlayers || size > maxPlayers(mode):
+		return errors.New("2 bis " + strconv.Itoa(maxPlayers(mode)) + " Spieler")
 	case h.rooms >= maxRooms:
 		return errServer
 	}
 	h.rooms++
-	r := &room{host: p, max: size}
+	r := &room{mode: mode, host: p, max: size}
 	p.room = r
 	r.seats = []*seat{{name: p.name, avatar: -1, token: p.token, p: p}}
+	h.sendRoom(r)
+	return nil
+}
+
+// setMode: Der Host wechselt in der Lobby das Spiel.
+func (h *Hub) setMode(p *player, mode string) error {
+	if err := lobbyHost(p); err != nil {
+		return err
+	}
+	r, most := p.room, maxPlayers(mode)
+	switch {
+	case most == 0:
+		return errNotNow
+	case len(r.seats) > most:
+		return errMany
+	}
+	r.mode, r.max = mode, min(r.max, most)
 	h.sendRoom(r)
 	return nil
 }
@@ -325,7 +365,7 @@ func (h *Hub) start(p *player) error {
 	}
 	var seed [32]byte
 	crand.Read(seed[:])
-	t := &table{rng: rand.New(rand.NewChaCha8(seed))}
+	t := &table{mode: r.mode, rng: rand.New(rand.NewChaCha8(seed))}
 	for _, s := range r.seats {
 		t.seats = append(t.seats, Seat{Name: s.name, Bot: s.bot, Avatar: s.avatar})
 	}
@@ -421,7 +461,7 @@ func (r *room) freeAvatar(human bool) int {
 }
 
 func (h *Hub) sendRoom(r *room) {
-	info := roomInfo{Host: r.seatOf(r.host), Max: r.max, Status: "lobby"}
+	info := roomInfo{Mode: r.mode, Host: r.seatOf(r.host), Max: r.max, Status: "lobby"}
 	if r.table != nil {
 		info.Status = "game"
 	}

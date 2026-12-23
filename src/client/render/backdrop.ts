@@ -87,11 +87,13 @@ export interface BackdropState {
   dt: number; rank: number; myTurn: boolean;
   /** Mitte des Spielstapels, null im Menü */
   pile: { x: number; y: number } | null;
+  /** Ring um den Stapel, nur wo es einen gibt */
+  ring: boolean;
   /** Oberkante der Kartenablage */
   rail: number;
 }
 
-export function updateBackdrop({ dt, rank, myTurn, pile, rail }: BackdropState): void {
+export function updateBackdrop({ dt, rank, myTurn, pile, ring, rail }: BackdropState): void {
   const { W, H } = size, u = bg.uniforms, x = pile?.x ?? W / 2, y = pile?.y ?? Math.round(H / 2), edge = pile ? rail : H;
   const key = [W, H, x, y, edge].join();
   if (key !== painted) {
@@ -102,7 +104,7 @@ export function updateBackdrop({ dt, rank, myTurn, pile, rail }: BackdropState):
     u.t.value = t; u.res.value.set(W, H); u.pile.value.set(x, y); u.rail.value = edge;
   }
   const k = 1 - Math.exp(-dt * 7), m = pile ? MOODS[rank] : undefined;
-  u.ring.value = pile ? 1 : 0;
+  u.ring.value = pile && ring ? 1 : 0;
   u.mood.value.lerp(goal.set(m ?? C.sand), k);
   u.power.value += ((m ? 1 : 0) - u.power.value) * k;
   u.turn.value += ((myTurn ? 1 : 0) - u.turn.value) * k;

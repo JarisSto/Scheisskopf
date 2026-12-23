@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { type Card, SPECIAL } from '../../shared/cards.ts';
-import { BACK, face, type Faces } from './cardFaces.ts';
+import { BACK, face, type Faces, type FaceStyle } from './cardFaces.ts';
 import { C } from './palette.ts';
 import { calm } from '../app.ts';
 import { settings } from '../settings.ts';
@@ -124,19 +124,23 @@ export class CardView {
   private glow = mesh({ map: null, color: C.amber }, glowGeo);
   private shadow = mesh({ color: 0x000000, opacity: SHADOW, side: THREE.DoubleSide });
 
-  constructor(public x: number, public y: number, card?: Card) {
+  constructor(public x: number, public y: number, card?: Card, style?: FaceStyle) {
     this.back.rotation.y = Math.PI;
     withFx(this.front.material, this.fx); withFx(this.back.material, this.fx);
     this.group.add(this.glow, this.front, this.back, this.side);
     board.add(this.shadow, this.group);
-    if (card) this.learn(card);
+    if (card) this.learn(card, style);
   }
 
   /** Verbrennt schon oder ist verbrannt */
   get burning(): boolean { return this.fx.burn.value > 0; }
 
   /** Bild merken, sobald die Karte bekannt ist */
-  learn(card: Card): void { if (!this.faces && card.r) { this.faces = face(card); this.special = SPECIAL.has(card.r) || card.r === 7 || card.r === 8; } }
+  learn(card: Card, style: FaceStyle = 'special'): void {
+    if (this.faces || !card.r) return;
+    this.faces = face(card, style);
+    this.special = style === 'trump' || (style === 'special' && (SPECIAL.has(card.r) || card.r === 7 || card.r === 8));
+  }
 
   /** Glanzstreifen einmal über die Karte laufen lassen */
   shine(): void { if (settings.effects && this.fx.sheen.value > 1.6) this.fx.sheen.value = -0.3; }

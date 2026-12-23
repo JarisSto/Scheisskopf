@@ -1,46 +1,23 @@
 /**
- * Ein Spieltisch: besitzt den echten Spielstand, prüft Aktionen, steuert Bots und Tempo
+ * Spieltisch für Scheißkopf: besitzt den echten Spielstand, prüft Aktionen, steuert Bots und Tempo
  * und schickt jedem Platz nur seine eigene Sicht. Läuft im Browser genauso wie auf dem Server.
  */
+import { BaseSession, type SessionOptions } from './baseSession.ts';
 import { botStart, botSwap, botTurn } from './bot.ts';
-import type { Rng } from './cards.ts';
-import { Clock } from './clock.ts';
 import { applyAction, checkAction, createGame, RuleError } from './game.ts';
-import type { Action, GameAction, Reveal, Seat, ServerMessage, TableEvent, TableView } from './protocol.ts';
+import type { Action, GameAction, Reveal, Seat, TableView } from './protocol.ts';
 import { clearsPile, decksFor, startRanks } from './rules.ts';
 import type { GameState } from './state.ts';
 import { maskState } from './view.ts';
 
-export interface SessionOptions {
-  rng?: Rng;
-  /** 1 = normales Tempo, 0 = ohne Wartezeiten */
-  timeScale?: number;
-  /** Mehr Bedenkzeit vor dem Start, z. B. in der ersten Partie */
-  relaxedStart?: boolean;
-}
-
-type Listener = (msg: ServerMessage) => void;
-
-export class Session {
-  private status: TableView['status'] = 'vote';
+export class Session extends BaseSession {
   private votes: (1 | 2 | null)[];
   private game: GameState | null = null;
   private reveal: Reveal | null = null;
-  private listeners = new Map<number, Set<Listener>>();
-  private clock: Clock;
-  private rng: Rng;
 
-  constructor(private readonly seats: Seat[], private readonly opts: SessionOptions = {}) {
+  constructor(seats: Seat[], opts: SessionOptions = {}) {
+    super(seats, opts);
     this.votes = seats.map(() => null);
-    this.rng = opts.rng ?? Math.random;
-    this.clock = new Clock(opts.timeScale ?? 1);
-  }
-
-  /** Meldet einen Client an seinem Platz an. Rückgabe: Abmelden. */
-  subscribe(seat: number, fn: Listener): () => void {
-    const set = this.listeners.get(seat) ?? new Set();
-    this.listeners.set(seat, set.add(fn));
-    return () => { set.delete(fn); };
   }
 
   start(): void {
@@ -50,21 +27,15 @@ export class Session {
     this.bots().forEach((seat, i) => this.clock.after(700 + i * 400, () => this.act(seat, { type: 'vote', decks: this.rng() < 0.35 ? 1 : 2 })));
   }
 
-  /** Aktion eines Platzes. Unerlaubtes ändert nichts und wird nur diesem Platz gemeldet. */
-  act(seat: number, action: Action): boolean {
-    try {
-      if (action.type === 'vote') this.vote(seat, action.decks);
-      else this.move(seat, action);
-      return true;
-    } catch (e) {
-      if (!(e instanceof RuleError)) throw e;
-      this.send(seat, { type: 'error', message: e.message });
-      return false;
-    }
+  protected perform(seat: number, action: Action): void {
+    if (action.type === 'vote') this.vote(seat, action.decks);
+    else this.move(seat, action as GameAction);
   }
 
   viewFor(seat: number): TableView {
     return {
+      mode: 'scheisskopf',
+      durak: null,
       me: seat,
       seats: this.seats,
       status: this.status,
@@ -74,10 +45,6 @@ export class Session {
       reveal: this.reveal,
     };
   }
-
-  pause(on: boolean): void { this.clock.pause(on); }
-
-  close(): void { this.clock.clear(); this.listeners.clear(); }
 
   // ---- Ablauf ----
 
@@ -145,14 +112,4 @@ export class Session {
 
   /** Sind alle Menschen fertig, spielen die Bots schneller zu Ende. */
   private pace(): number { return this.seats.some((s, i) => !s.bot && !this.game!.players[i]!.done) ? 1 : 0.35; }
-
-  private between(a: number, b: number): number { return a + this.rng() * (b - a); }
-
-  private emit(event: TableEvent | null): void {
-    for (const seat of this.listeners.keys()) this.send(seat, { type: 'update', view: this.viewFor(seat), event });
-  }
-
-  private send(seat: number, msg: ServerMessage): void {
-    this.listeners.get(seat)?.forEach(fn => fn(msg));
-  }
 }
