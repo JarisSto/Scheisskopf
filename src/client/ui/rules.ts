@@ -29,8 +29,9 @@ const RULES: Record<Mode, [string, string][]> = { scheisskopf: [
 export function drawRules(): void {
   clearButtons(); // Knöpfe darunter sperren
   const mode = app.view?.mode ?? online.room?.mode ?? app.mode;
-  const bh = size.tall ? size.tap : 17, bw = size.tall ? 150 : 80, w = Math.min(size.W - 12, 430), rows = RULES[mode].map(([title, body]) => ({ title, lines: wrap(body, w - 62) }));
-  const h = rows.reduce((sum, r) => sum + r.lines.length * 10 + 5, 0) + 37 + bh, { x, y } = panel(w, h);
+  const bw = size.big ? 150 : 80, w = Math.min(size.W - 12, 430), rows = RULES[mode].map(([title, body]) => ({ title, lines: wrap(body, w - 62) }));
+  const body = rows.reduce((sum, r) => sum + r.lines.length * 10 + 5, 0) + 37, bh = size.big ? Math.max(17, Math.min(size.tap, size.H - body - 6)) : 17;
+  const h = body + bh, { x, y } = panel(w, h);
   text(ui, `So geht ${MODE_NAME[mode]}`, x + 10, y + 9, { k: 2, col: C.amber });
   let yy = y + 31;
   for (const { title, lines } of rows) {

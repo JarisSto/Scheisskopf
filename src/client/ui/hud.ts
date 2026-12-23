@@ -121,11 +121,12 @@ function drawButtons({ g, me, player, myTurn }: Table): void {
   sideButtons();
 }
 
-/** Hochformat: eine Reihe mit fingergroßen Knöpfen über die ganze Breite */
+/** Hochformat: eine Reihe mit fingergroßen Knöpfen über die ganze Breite. Quer stehen sie rechts unten übereinander. */
 function buttonRow() {
-  const { W, tall, tap } = size, y = layout.buttonY;
-  const side = 46, gear = 34, left = 2 * 5 + side + gear + 4, w = tall ? Math.min(180, W - left - side - 10) : 84, h = tall ? tap : 26;
-  const x = tall ? Math.max(left, Math.round((W - w) / 2)) : W - 90;
+  const { W, H, tall, big, tap } = size;
+  const side = Math.max(46, Math.min(56, tap + 6)), gear = Math.max(34, Math.min(46, tap)), left = 2 * 5 + side + gear + 4;
+  const w = tall ? Math.min(180, W - left - side - 10) : 84, h = big ? tap : 26;
+  const x = tall ? Math.max(left, Math.round((W - w) / 2)) : W - 90, y = tall || !big ? layout.buttonY : H - h - 7;
   return { side, gear, x, y, w, h };
 }
 
@@ -136,10 +137,10 @@ export function actionButton(label: string, fn: () => void, options: { on?: bool
 }
 
 export function sideButtons(): void {
-  const { W, H, tall } = size, { side, gear, x, y, h } = buttonRow();
-  const sy = tall ? y : H - 56, sw = tall ? side : 40, sh = tall ? h : 16, plum = { col: C.plum };
+  const { W, tall, big } = size, { side, gear, x, y, h } = buttonRow(), plum = { col: C.plum };
+  const sh = tall ? h : big ? h - 4 : 16, sy = tall ? y : y - sh - 6, sw = tall ? side : 40;
   button(tall ? 5 : x, sy, sw, sh, 'Menü', leave, plum);
   button(W - (tall ? side + 5 : 46), sy, sw, sh, 'Regeln', () => openOverlay('rules'), plum);
-  if (!tall) button(x, sy - 20, 84, 16, 'Einstellungen', () => openOverlay('settings'), plum);
+  if (!tall) button(x, sy - sh - 4, 84, sh, 'Einstellungen', () => openOverlay('settings'), plum);
   else button(5 + side + 4, sy, gear, sh, 'Einstellungen', () => openOverlay('settings'), { ...plum, icon: 'gear' });
 }

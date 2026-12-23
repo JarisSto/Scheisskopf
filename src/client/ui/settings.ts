@@ -14,7 +14,7 @@ const ROWS: [Setting, string, string][] = [
 
 export function drawSettings(): void {
   clearButtons(); // Knöpfe darunter sperren
-  const tall = size.tall, bh = tall ? size.tap : 20, bw = tall ? 58 : 44, row = bh + 10, w = Math.min(size.W - 12, 270);
+  const { big } = size, bh = big ? size.tap : 20, bw = big ? 58 : 44, row = bh + 10, w = Math.min(size.W - 12, 270);
   const h = 44 + ROWS.length * row + bh, { x, y } = panel(w, h);
   text(ui, 'Einstellungen', x + 12, y + 10, { k: 2, col: C.amber });
   ROWS.forEach(([key, title, hint], i) => {
@@ -23,6 +23,6 @@ export function drawSettings(): void {
     text(ui, hint, x + 12, mid + 2, { col: C.sand });
     button(x + w - bw - 12, yy, bw, bh, on ? 'An' : 'Aus', () => changeSetting(key, !on), { col: on ? C.leaf : C.wine });
   });
-  const cw = tall ? 150 : 80;
+  const cw = big ? 150 : 80;
   button((size.W - cw) / 2, y + h - bh - 8, cw, bh, 'Fertig', () => openOverlay(null), { main: true });
 }

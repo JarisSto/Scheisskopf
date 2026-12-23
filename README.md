@@ -56,7 +56,7 @@ src/client/
   settings          Ton, Ansagen, Ausrufe, Effekte an oder aus (localStorage)
   audio, sounds/    Ton abspielen, Tondateien (erzeugt)
   net/              local: Tisch im Browser, online: Verbindung zum Server
-  render/           Three.js, Tisch, Karten, Schrift, Knöpfe, Textfelder
+  render/           Three.js, Tisch, Karten, 3D-Titel, Schrift, Knöpfe, Textfelder
   table/            Kartenpositionen, Ruhelage der Karten im Stapel (pile) und Effekte
   ui/               Menü, Online und Lobby, Abstimmung, Spielanzeige, Regeln, Einstellungen, Ende
 scripts/      dev (Start von allem), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs)
