@@ -75,6 +75,16 @@ import s72 from './kneipe-schleife.mp3';
 import s73 from './modus-scheisskopf.mp3';
 import s74 from './modus-durak.mp3';
 import s75 from './modus-arschloch.mp3';
+import s76 from './emote-prost.mp3';
+import s77 from './spruch-prost-1.mp3';
+import s78 from './spruch-prost-2.mp3';
+import s79 from './spruch-prost-3.mp3';
+import s80 from './spruch-prost-4.mp3';
+import s81 from './emote-wuetend.mp3';
+import s82 from './spruch-wuetend-1.mp3';
+import s83 from './spruch-wuetend-2.mp3';
+import s84 from './spruch-wuetend-3.mp3';
+import s85 from './spruch-wuetend-4.mp3';
 
 /** Adresse jeder Tondatei */
 export const SOUND_FILES = {
@@ -154,5 +164,15 @@ export const SOUND_FILES = {
   'modus-scheisskopf': s73,
   'modus-durak': s74,
   'modus-arschloch': s75,
+  'emote-prost': s76,
+  'spruch-prost-1': s77,
+  'spruch-prost-2': s78,
+  'spruch-prost-3': s79,
+  'spruch-prost-4': s80,
+  'emote-wuetend': s81,
+  'spruch-wuetend-1': s82,
+  'spruch-wuetend-2': s83,
+  'spruch-wuetend-3': s84,
+  'spruch-wuetend-4': s85,
 } as const;
 export type SoundName = keyof typeof SOUND_FILES;

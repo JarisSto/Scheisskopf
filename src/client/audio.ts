@@ -98,6 +98,12 @@ export function announce(name: Special, voice: 1 | 2 | 3 | 4): void {
   if (settings.voices) speaking = [start(`ansage-${name}-${voice}`, 0.2, VOICE)].filter(s => s !== null);
 }
 
+/** Spruch zu einem Emote */
+export function speak(name: SoundName): void {
+  hush();
+  if (settings.voices) speaking = [start(name, 0, VOICE)].filter(s => s !== null);
+}
+
 /** Hall einer großen Arena: ausklingendes Rauschen als Impulsantwort */
 function arena(ctx: AudioContext, out: AudioNode): ConvolverNode {
   const sec = 1.8, buffer = ctx.createBuffer(2, ctx.sampleRate * sec, ctx.sampleRate), node = ctx.createConvolver(), wet = ctx.createGain();
