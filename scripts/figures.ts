@@ -5,7 +5,7 @@
 import { deflateSync } from 'node:zlib';
 import { drawFigure, FIGURE } from '../src/client/render/figure.ts';
 import { POSES } from '../src/client/render/poses.ts';
-import type { Emote } from '../src/client/table/reactions.ts';
+import type { Emote } from '../src/shared/protocol.ts';
 
 const [emote, target, length = '2.6'] = process.argv.slice(2);
 if (!emote || !target || !(emote in POSES)) throw new Error(`Aufruf: bun scripts/figures.ts <${Object.keys(POSES).join('|')}> <ziel.png> [sekunden]`);

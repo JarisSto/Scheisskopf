@@ -1,5 +1,5 @@
 /** Was die Figuren bei einem Emote tun. Jede Pose gilt für alle Figuren, gezeichnet werden sie in figure.ts. */
-import type { Emote } from '../table/reactions.ts';
+import type { Emote } from '../../shared/protocol.ts';
 import { C } from './palette.ts';
 import { blob, clamp, type Ctx, ease, mix, rect, sleeve } from './pixels.ts';
 

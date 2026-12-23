@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { POSES } from '../src/client/render/poses.ts';
+import { freeSlot, guestAvatar } from '../src/client/table/guests.ts';
 import { reactionsTo } from '../src/client/table/reactions.ts';
 import { assignVoices } from '../src/client/table/voices.ts';
 
@@ -32,4 +33,19 @@ test('Zu jedem Emote gibt es das Geräusch und den Spruch in allen vier Stimmen'
   for (const emote of Object.keys(POSES)) for (const name of [`emote-${emote}`, ...[1, 2, 3, 4].map(v => `spruch-${emote}-${v}`)]) {
     expect([name, await Bun.file(`${import.meta.dir}/../src/client/sounds/${name}.mp3`).exists()]).toEqual([name, true]);
   }
+});
+
+test('Zuschauer bekommen immer dieselbe Figur und einen freien Stehplatz', () => {
+  for (const name of ['Tom', 'Jörg', 'A. B-9', 'Zwölf Zeiche']) {
+    expect(guestAvatar(name)).toBe(guestAvatar(name));
+    expect([0, 1, 2, 3, 4, 5, 6]).toContain(guestAvatar(name));
+  }
+  expect(freeSlot(new Map([[0, { start: 1 }], [2, { start: 1 }]]), 2)).toBe(-1);
+  expect(freeSlot(new Map([[-1, { start: 1 }]]), 2)).toBe(-2);
+  expect(freeSlot(new Map([[-1, { start: 5 }], [-2, { start: 3 }]]), 2)).toBe(-2);
+});
+
+test('Der Server kennt jedes Emote', async () => {
+  const go = await Bun.file(`${import.meta.dir}/../server/lobby/hub.go`).text(), list = go.match(/var emotes = \[\]string\{(.*)\}/)![1]!;
+  expect(list.split(',').map(s => JSON.parse(s)).sort()).toEqual(Object.keys(POSES).sort());
 });

@@ -23,7 +23,12 @@ import (
 const (
 	maxRooms    = 500
 	maxWatchers = 50 // je Raum
+	// emotePause zwischen zwei Emotes, etwas kürzer als PAUSE im Client
+	emotePause = 3500 * time.Millisecond
 )
+
+// emotes, wie Emote in protocol.ts
+var emotes = []string{"prost", "wuetend"}
 
 // Spiele, wie Mode in protocol.ts
 const (
@@ -64,6 +69,7 @@ type player struct {
 	away        bool                  // verbunden, aber die App ist nicht zu sehen
 	sub         *webpush.Subscription // nil = will keine Mitteilungen
 	origin      string                // Adresse, unter der er das Spiel geöffnet hat
+	emoted      time.Time             // letztes Emote
 }
 
 type seat struct {
@@ -579,6 +585,31 @@ func (h *Hub) settle(r *room) {
 // resync: ganzer Tisch für jemanden, der (wieder) dazukommt
 func resync(t *table, i int) msg {
 	return msg{"type": "update", "view": t.viewFor(i), "event": nil, "resync": true}
+}
+
+// emote zeigt allen im Raum ein Emote von p, auch ihm selbst. Zuschauer haben Platz -1.
+// Zu schnelle fallen still weg.
+func (h *Hub) emote(p *player, name string) error {
+	r := cmp.Or(p.room, p.watch)
+	if r == nil || r.table == nil || r.table.status != "game" || !slices.Contains(emotes, name) {
+		return errNotNow
+	}
+	if time.Since(p.emoted) < emotePause {
+		return nil
+	}
+	p.emoted = time.Now()
+	m := msg{"type": "emote", "seat": r.seatOf(p), "name": p.name, "emote": name}
+	for _, s := range r.seats {
+		if s.p != nil && s.p.conn != nil {
+			s.p.conn.send(m)
+		}
+	}
+	for _, w := range r.watchers {
+		if w.conn != nil {
+			w.conn.send(m)
+		}
+	}
+	return nil
 }
 
 func (r *room) seatOf(p *player) int {

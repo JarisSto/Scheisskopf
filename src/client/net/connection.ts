@@ -1,4 +1,4 @@
-import type { Action, ServerMessage } from '../../shared/protocol.ts';
+import type { Action, Emote, ServerMessage } from '../../shared/protocol.ts';
 
 /**
  * Verbindung zu einem Spieltisch. Der Client kennt nur diese Schnittstelle.
@@ -7,6 +7,8 @@ import type { Action, ServerMessage } from '../../shared/protocol.ts';
 export interface Connection {
   send(action: Action): void;
   onMessage(fn: (msg: ServerMessage) => void): void;
+  /** Nur online: Emote an alle am Tisch, es kommt als Nachricht zurück */
+  emote?(emote: Emote): void;
   /** Nur bei lokalen Tischen vorhanden */
   pause?(on: boolean): void;
   close(): void;
