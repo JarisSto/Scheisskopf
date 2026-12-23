@@ -16,6 +16,18 @@ export function rect(q: Ctx, x: number, y: number, w: number, h: number, c: stri
   q.fillStyle = c; q.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
+/** Stift, der nur innerhalb eines Rechtecks malt */
+export function clipped(q: Ctx, x: number, y: number, w: number, h: number): Ctx {
+  const pen: Pick<Ctx, 'fillStyle' | 'fillRect'> = {
+    fillStyle: '',
+    fillRect(a, b, c, d) {
+      const x0 = Math.max(x, a), y0 = Math.max(y, b), x1 = Math.min(x + w, a + c), y1 = Math.min(y + h, b + d);
+      if (x1 > x0 && y1 > y0) { q.fillStyle = pen.fillStyle; q.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    },
+  };
+  return pen as Ctx;
+}
+
 /** Rechteck mit abgerundeten Ecken */
 export function blob(q: Ctx, x: number, y: number, w: number, h: number, c: string, r = 2): void {
   for (let j = 0; j < h; j++) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type Card, SPECIAL } from '../../shared/cards.ts';
 import { BACK, face, type Faces, type FaceStyle } from './cardFaces.ts';
 import { C } from './palette.ts';
-import { calm } from '../app.ts';
+import { app, calm } from '../app.ts';
 import { settings } from '../settings.ts';
 import { board, size, SLANT } from './stage.ts';
 
@@ -114,6 +114,8 @@ export class CardView {
   private tone = made++ % 2 ? 1 : 0.78;
   private bright = 1;
   private special = false;
+  /** Versatz in Sekunden, damit sich nicht alle Karten gleichzeitig bewegen */
+  private phase = (made * 1.37) % 60;
   private glowing = false;
   private faces: Faces | null = null;
   private fx: Fx = { sheen: { value: 9 }, burn: { value: 0 } };
@@ -226,7 +228,8 @@ export class CardView {
     this.shadow.visible = visible && shadow && this.shade > 0.02;
     if (!visible) return;
     const mini = this.s < 0.75, kind = mini ? 'mini' : 'big';
-    this.front.material.map = (this.faces ?? BACK)[kind];
+    const faces = this.faces ?? BACK, still = mini || calm || !settings.effects || Math.cos(this.ry) <= 0;
+    this.front.material.map = (still ? null : faces.moving?.(app.now + this.phase)) ?? faces[kind];
     this.back.material.map = BACK[kind];
     this.front.material.color.setScalar(this.bright); this.back.material.color.setScalar(this.bright);
     this.side.material.uniforms.bright!.value = this.bright * this.tone;

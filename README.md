@@ -84,7 +84,7 @@ src/client/
   render/           Three.js, Tisch, Karten, 3D-Titel, Schrift, Knöpfe, Textfelder
   table/            Kartenpositionen, Ruhelage der Karten im Stapel (pile) und Effekte
   ui/               Menü, Online und Lobby, Spieleliste, Zuschauer, Abstimmung, Spielanzeige, Regeln, Einstellungen, Ende
-scripts/      dev (Start von allem), sw (Service Worker beim Build), icons (Favicon und App-Symbole), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs), figures (Bildübersicht der Emotes)
+scripts/      dev (Start von allem), sw (Service Worker beim Build), icons (Favicon und App-Symbole), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs), figures und cards (Bildübersicht der Emotes und Karten)
 sounds/       Seite zum Probehören
 docker/       nginx
 ```
