@@ -53,6 +53,12 @@ export const canPassTrick = (g: ArschlochState, seat: number) => g.phase === 'pl
 export const canFollow = (g: ArschlochState, hand: readonly Card[], r: number) =>
   !g.top || (strength(r) > strength(g.top.r) && hand.filter(c => c.r === r).length >= g.top.count);
 
+/** Könnte diese Auswahl den Stich überbieten, egal wer dran ist? Beim Eröffnen passt jede. */
+export function fitsTrick(g: ArschlochState, hand: readonly Card[], ids: readonly number[]): boolean {
+  const { top } = g;
+  return !top || (ids.length === top.count && ids.every(id => hand.some(c => c.id === id && strength(c.r) > strength(top.r))));
+}
+
 /** Tausch, bei dem dieser Platz noch Karten aussuchen muss */
 export const openSwap = (g: ArschlochState, seat: number): Swap | undefined => (g.phase === 'swap' ? g.swaps.find(s => s.high === seat && !s.given.length) : undefined);
 
