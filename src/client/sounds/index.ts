@@ -50,11 +50,31 @@ import s47 from './gegner-fertig.mp3';
 import s48 from './gewonnen.mp3';
 import s49 from './davongekommen.mp3';
 import s50 from './scheisskopf.mp3';
-import s51 from './abstimmung.mp3';
-import s52 from './spieler-beitritt.mp3';
-import s53 from './kneipe-schleife.mp3';
-import s54 from './modus-scheisskopf.mp3';
-import s55 from './modus-durak.mp3';
+import s51 from './passen.mp3';
+import s52 from './stich-abraeumen.mp3';
+import s53 from './drilling.mp3';
+import s54 from './ansage-drilling-1.mp3';
+import s55 from './ansage-drilling-2.mp3';
+import s56 from './ansage-drilling-3.mp3';
+import s57 from './ansage-drilling-4.mp3';
+import s58 from './vierling.mp3';
+import s59 from './ansage-vierling-1.mp3';
+import s60 from './ansage-vierling-2.mp3';
+import s61 from './ansage-vierling-3.mp3';
+import s62 from './ansage-vierling-4.mp3';
+import s63 from './hoechste-karte.mp3';
+import s64 from './ansage-hoechste-karte-1.mp3';
+import s65 from './ansage-hoechste-karte-2.mp3';
+import s66 from './ansage-hoechste-karte-3.mp3';
+import s67 from './ansage-hoechste-karte-4.mp3';
+import s68 from './praesident.mp3';
+import s69 from './arschloch.mp3';
+import s70 from './abstimmung.mp3';
+import s71 from './spieler-beitritt.mp3';
+import s72 from './kneipe-schleife.mp3';
+import s73 from './modus-scheisskopf.mp3';
+import s74 from './modus-durak.mp3';
+import s75 from './modus-arschloch.mp3';
 
 /** Adresse jeder Tondatei */
 export const SOUND_FILES = {
@@ -109,10 +129,30 @@ export const SOUND_FILES = {
   'gewonnen': s48,
   'davongekommen': s49,
   'scheisskopf': s50,
-  'abstimmung': s51,
-  'spieler-beitritt': s52,
-  'kneipe-schleife': s53,
-  'modus-scheisskopf': s54,
-  'modus-durak': s55,
+  'passen': s51,
+  'stich-abraeumen': s52,
+  'drilling': s53,
+  'ansage-drilling-1': s54,
+  'ansage-drilling-2': s55,
+  'ansage-drilling-3': s56,
+  'ansage-drilling-4': s57,
+  'vierling': s58,
+  'ansage-vierling-1': s59,
+  'ansage-vierling-2': s60,
+  'ansage-vierling-3': s61,
+  'ansage-vierling-4': s62,
+  'hoechste-karte': s63,
+  'ansage-hoechste-karte-1': s64,
+  'ansage-hoechste-karte-2': s65,
+  'ansage-hoechste-karte-3': s66,
+  'ansage-hoechste-karte-4': s67,
+  'praesident': s68,
+  'arschloch': s69,
+  'abstimmung': s70,
+  'spieler-beitritt': s71,
+  'kneipe-schleife': s72,
+  'modus-scheisskopf': s73,
+  'modus-durak': s74,
+  'modus-arschloch': s75,
 } as const;
 export type SoundName = keyof typeof SOUND_FILES;

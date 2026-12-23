@@ -2,10 +2,11 @@
 import { titleOf, unbeatable } from '../../shared/arschloch/rules.ts';
 import type { ArschlochEvent, TableView } from '../../shared/protocol.ts';
 import { nameOf } from '../app.ts';
-import { play } from '../audio.ts';
+import { announce, play } from '../audio.ts';
 import { C } from '../render/palette.ts';
 import { celebrate, dust, feel, layCards, rattle, say, shout, wave } from './effects.ts';
 import { layout } from './layout.ts';
+import { assignVoices } from './voices.ts';
 
 /** Ab der zweiten Runde: den eigenen Titel einblenden */
 export function announceTitle(view: TableView): void {
@@ -22,14 +23,15 @@ export function playArschlochEvent(e: ArschlochEvent, view: TableView): void {
       return;
     case 'lay':
       layCards(e.count); dust(x, y + 8);
+      if (unbeatable(e.r) || e.count > 2) announce(unbeatable(e.r) ? 'hoechste-karte' : e.count === 3 ? 'drilling' : 'vierling', assignVoices(view.seats)[e.seat]!);
       if (unbeatable(e.r)) { shout('Höher geht nicht!', C.amber); wave(C.amber, 170); rattle(3); feel(e.seat, 1); }
-      else if (e.count > 2) { shout(e.count === 3 ? 'Drilling!' : `${e.count} gleiche!`, C.amber); wave(C.copper, 150); }
+      else if (e.count > 2) { shout(e.count === 3 ? 'Drilling!' : 'Vierling!', C.amber); wave(C.copper, 150); }
       say(view, e.seat, e.first ? ['Na los!', 'Bitte sehr!', 'Wer kann das?'] : ['Hier!', 'Geht doch.', 'Zack!'], 0.3);
       if (e.done) celebrate(view, e.seat, g.ranking[0] === e.seat, g.phase === 'over');
       return;
-    case 'pass': say(view, e.seat, ['Passe.', 'Ohne mich.', 'Nee, danke.', 'Weiter!'], 0.8); return;
+    case 'pass': play('passen'); say(view, e.seat, ['Passe.', 'Ohne mich.', 'Nee, danke.', 'Weiter!'], 0.8); return;
     case 'trick':
-      play('nachziehen'); feel(e.seat, 1);
+      play('stich-abraeumen'); feel(e.seat, 1);
       shout(me ? 'Dein Stich!' : `Stich für ${name}`, me ? C.leaf : C.sand);
   }
 }
