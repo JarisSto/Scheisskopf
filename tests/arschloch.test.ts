@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { arschlochBot } from '../src/shared/arschloch/bot.ts';
 import { applyArschloch, createArschloch, finishTrick } from '../src/shared/arschloch/game.ts';
-import { arschlochActors, canPlayCards, strength, titleOf, trickOver } from '../src/shared/arschloch/rules.ts';
+import { arschlochActors, canPlayCards, fitsTrick, strength, titleOf, trickOver } from '../src/shared/arschloch/rules.ts';
 import { ArschlochSession } from '../src/shared/arschloch/session.ts';
 import type { ArschlochState } from '../src/shared/arschloch/state.ts';
 import { maskArschloch } from '../src/shared/arschloch/view.ts';
@@ -43,6 +43,13 @@ describe('Stich', () => {
     expect(trickOver(g)).toBe(true);
     expect(finishTrick(g)).toMatchObject({ seat: 0, count: 3 });
     expect([g.cur, g.passed, g.trick]).toEqual([0, [], []]);
+  });
+  test('vorab gewählte Karten passen nur mit richtiger Anzahl und höherem Wert zum Stich', () => {
+    const g = table([4, 4, 4, 9], [3, 5, 8, 8, 8], [6, 6, 6]), { hand } = g.players[1]!;
+    const fits = (...ranks: number[]) => fitsTrick(g, hand, ids(g, 1, ...ranks));
+    expect(fits(5)).toBe(true); // noch liegt nichts
+    lay(g, 0, 4, 4, 4);
+    expect([fits(5), fits(8), fits(8, 8, 8)]).toEqual([false, false, true]);
   });
   test('eröffnen heißt legen', () => {
     const g = table([4], [5], [6]);

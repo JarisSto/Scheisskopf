@@ -1,5 +1,5 @@
 /** Verbindet Eingaben, Tisch und Darstellung. */
-import { canFollow, canGive, canPlayCards, openSwap } from '../shared/arschloch/rules.ts';
+import { canFollow, canGive, canPlayCards, fitsTrick, openSwap } from '../shared/arschloch/rules.ts';
 import { beats, canAttack, canDefend, canTransfer, openPairs } from '../shared/durak/rules.ts';
 import type { Action, ArschlochEvent, DurakEvent, ServerMessage, TableEvent } from '../shared/protocol.ts';
 import { canCombine, canLay, canSwap, mustTake, source } from '../shared/rules.ts';
@@ -135,6 +135,8 @@ function receiveArschloch({ view, event, resync }: Extract<ServerMessage, { type
   }
   for (const c of [...player.hand, ...g.trick]) app.cards.get(c.id)?.learn(c, 'plain');
   app.sel = app.sel.filter(id => player.hand.some(c => c.id === id));
+  // Vorab Gewähltes passt vielleicht nicht mehr zum Stich. Bliebe es liegen, fehlte der Knopf zum Passen.
+  if (!fitsTrick(g, player.hand, app.sel)) app.sel = [];
   if (event?.type === 'deal' || event?.type === 'end') playEvent(event, view);
   else if (event) playArschlochEvent(event as ArschlochEvent, view);
   if (myTurn && !old?.myTurn && view.status === 'game') play('du-bist-dran', event?.type === 'deal' ? 1.6 : 0.4);
@@ -275,7 +277,8 @@ function clickArschlochCard(id: number): void {
   const same = hand.filter(c => c.r === r).map(c => c.id);
   if (swap) app.sel = app.sel.includes(id) ? app.sel.filter(x => x !== id) : [...app.sel, id].slice(-swap.count);
   else if (g.top) {
-    if (!canFollow(g, hand, r)) { play('ungueltig'); return; }
+    // Abwählen geht immer
+    if (!app.sel.includes(id) && !canFollow(g, hand, r)) { play('ungueltig'); return; }
     app.sel = app.sel.includes(id) ? [] : [id, ...same.filter(x => x !== id)].slice(0, g.top.count);
   } else app.sel = app.sel.includes(id) ? app.sel.filter(x => x !== id) : [...app.sel.filter(x => same.includes(x)), id];
   play('karte-waehlen');
