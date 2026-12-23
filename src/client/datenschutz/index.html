@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Datenschutz – Scheißkopf</title>
+  <meta name="description" content="Welche Daten das Kartenspiel Scheißkopf verarbeitet: keine Cookies, kein Tracking, kein Konto.">
+  <link rel="canonical" href="https://scheisskopf.de/datenschutz/">
+  <meta name="theme-color" content="#14101f">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Scheißkopf">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Datenschutz – Scheißkopf">
+  <meta property="og:description" content="Welche Daten das Kartenspiel Scheißkopf verarbeitet: keine Cookies, kein Tracking, kein Konto.">
+  <meta property="og:url" content="https://scheisskopf.de/datenschutz/">
+  <meta property="og:image" content="https://scheisskopf.de/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../static/favicon.ico" sizes="48x48">
+  <link rel="icon" href="../static/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../static/apple-touch-icon.png">
+  <link rel="manifest" href="../static/site.webmanifest">
+  <link rel="stylesheet" href="../page.css">
+</head>
+<body>
+  <header><a href="/">Zum Spiel</a></header>
+  <main>
+    <h1>Datenschutz</h1>
+    <p class="note">Stand: 23. Dezember 2026</p>
+
+    <h2>Das Wichtigste vorweg</h2>
+    <ul>
+      <li>Keine Cookies, keine Werbung, keine Analyse- oder Tracking-Dienste.</li>
+      <li>Kein Konto. Allein gegen Bots läuft das Spiel vollständig in Ihrem Browser.</li>
+      <li>Alle Dateien kommen von unserem eigenen Server. Beim Aufruf werden keine Inhalte von Drittanbietern geladen.</li>
+      <li>Namen und Spielstände speichert der Spielserver nicht dauerhaft.</li>
+    </ul>
+
+    <h2>Verantwortlicher</h2>
+    <address>
+      Julian Roberg, AnySite<br>
+      Hansaring 52b, 48155 Münster<br>
+      Telefon: <a href="tel:+4915758266992">+49 157 58266992</a><br>
+      E-Mail: <a href="mailto:julian@anysite.me">julian@anysite.me</a>
+    </address>
+    <p>Ein Datenschutzbeauftragter ist nicht bestellt, da keine gesetzliche Pflicht dazu besteht.</p>
+
+    <h2>Hosting und Server-Logfiles</h2>
+    <p>Beim Aufruf verarbeitet der Webserver Daten, die Ihr Browser übermittelt: IP-Adresse, Datum und Uhrzeit, aufgerufene Adresse, Antwortstatus, Referrer-URL sowie Browsertyp und Betriebssystem. Aus der IP-Adresse leiten wir mit einer Datenbank auf unserem Server den ungefähren Standort und den Netzbetreiber ab. Die IP-Adresse wird dafür nicht an Dritte gesendet.</p>
+    <p>Das dient dazu, das Spiel auszuliefern, Fehler zu finden und Angriffe zu erkennen und zu sperren. Auffällige Anfragen protokolliert zusätzlich ein Sicherheitsfilter. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist der sichere und stabile Betrieb. Die Logfiles werden nach spätestens 14 Tagen gelöscht, sofern sie nicht zur Aufklärung eines Sicherheitsvorfalls benötigt werden.</p>
+    <p>Anfragen nimmt zunächst ein Frontserver bei der Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, entgegen. Er leitet sie an unseren eigenen Server weiter, auf dem das Spiel läuft.</p>
+
+    <h2>Online spielen</h2>
+    <p>Wenn Sie online spielen, baut Ihr Browser eine Verbindung zu unserem Spielserver auf. Verarbeitet werden der von Ihnen gewählte Name, eine zufällige Kennung Ihres Browsers, Ihre Spielzüge und ob Sie gerade verbunden sind.</p>
+    <p><strong>Ihr Name ist für alle am Tisch sichtbar.</strong> Wer ihn kennt, kann Ihrem Tisch beitreten, solange dort Platz ist. Er muss nicht Ihr echter Name sein; wir empfehlen einen Spitznamen. Die Kennung sehen die Mitspieler nicht. Sie dient nur dazu, Ihnen nach einem Verbindungsabbruch Ihren Platz zurückzugeben.</p>
+    <p>Diese Daten liegen ausschließlich im Arbeitsspeicher. Sind Sie an keinem Tisch, werden sie mit dem Ende der Verbindung gelöscht, sonst spätestens, wenn der Tisch geschlossen wird. Das geschieht, sobald kein Mensch mehr daran sitzt.</p>
+    <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, da wir das von Ihnen gewünschte Online-Spiel sonst nicht bereitstellen können. Sie sind nicht verpflichtet, die Daten anzugeben. Ohne Namen ist nur das Spiel gegen Bots möglich.</p>
+
+    <h2>Lokaler Speicher im Browser</h2>
+    <p>Das Spiel legt folgende Einträge im Local Storage Ihres Browsers ab:</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Eintrag</th><th>Zweck</th><th>Wann</th></tr></thead>
+      <tbody>
+        <tr><td><code>scheisskopf-einstellungen</code></td><td>Ton, Ansagen, Ausrufe und Effekte an oder aus</td><td>wenn Sie eine Einstellung ändern</td></tr>
+        <tr><td><code>sk.name</code></td><td>Ihr Spielername</td><td>wenn Sie ihn eingeben</td></tr>
+        <tr><td><code>sk.token</code></td><td>zufällige Kennung für Ihren Platz am Tisch</td><td>wenn Sie online spielen</td></tr>
+        <tr><td><code>sk.room</code></td><td>merkt, ob Sie an einem Tisch sitzen, um nach dem Neuladen zurückzukehren</td><td>wenn Sie online spielen</td></tr>
+      </tbody>
+    </table></div>
+    <p>Die Einträge sind für die von Ihnen gewünschten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist deshalb nicht nötig. Name und Kennung werden nur beim Online-Spiel an uns übertragen. Die Einträge bleiben, bis Sie sie löschen, hier oder in den Einstellungen Ihres Browsers:</p>
+    <p><button type="button" id="clear">Gespeicherte Daten löschen</button> <span id="cleared" role="status"></span></p>
+
+    <h2>Kontakt</h2>
+    <p>Wenn Sie uns schreiben oder anrufen, verarbeiten wir Ihre Angaben, um die Anfrage zu beantworten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, sofern die Anfrage auf einen Vertrag zielt, ansonsten Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist die Beantwortung. Wir löschen die Daten, sobald die Anfrage erledigt ist und keine gesetzlichen Aufbewahrungspflichten entgegenstehen.</p>
+
+    <h2>Empfänger und Links</h2>
+    <p>Außer an Hetzner als Hosting-Dienstleister und, beim Online-Spiel, an Ihre Mitspieler geben wir keine Daten weiter. Links zu anderen Websites sind einfache Links. Erst wenn Sie darauf klicken, werden Daten an den jeweiligen Anbieter übertragen.</p>
+    <p>Eine automatisierte Entscheidungsfindung oder ein Profiling im Sinne von Art. 22 DSGVO findet nicht statt.</p>
+
+    <h2>Ihre Rechte</h2>
+    <ul>
+      <li>Auskunft über Ihre gespeicherten Daten (Art. 15 DSGVO)</li>
+      <li>Berichtigung (Art. 16 DSGVO) und Löschung (Art. 17 DSGVO)</li>
+      <li>Einschränkung der Verarbeitung (Art. 18 DSGVO)</li>
+      <li>Datenübertragbarkeit (Art. 20 DSGVO)</li>
+    </ul>
+    <p>Eine formlose E-Mail an die oben genannte Adresse genügt. Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa bei der <a href="https://www.ldi.nrw.de/" rel="noopener">Landesbeauftragten für Datenschutz und Informationsfreiheit Nordrhein-Westfalen</a>.</p>
+
+    <section class="box">
+      <h2>Widerspruchsrecht (Art. 21 DSGVO)</h2>
+      <p><strong>Sie können aus Gründen, die sich aus Ihrer besonderen Situation ergeben, jederzeit der Verarbeitung Ihrer Daten widersprechen, die auf Art. 6 Abs. 1 lit. f DSGVO beruht.</strong></p>
+    </section>
+  </main>
+  <footer>
+    <a href="/regeln/">Regeln</a>
+    <a href="/impressum/">Impressum</a>
+    <a href="/datenschutz/">Datenschutz</a>
+  </footer>
+  <script type="module" src="./clear.ts"></script>
+</body>
+</html>

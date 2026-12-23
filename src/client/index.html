@@ -3,7 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Scheißkopf</title>
+  <title>Scheißkopf online spielen – kostenlos und ohne Anmeldung</title>
+  <meta name="description" content="Scheißkopf und Durak kostenlos im Browser spielen: allein gegen bis zu 7 Bots oder online mit Freunden. Ohne Anmeldung, ohne Werbung, ohne Cookies.">
+  <link rel="canonical" href="https://scheisskopf.de/">
+  <meta name="theme-color" content="#14101f">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Scheißkopf">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:title" content="Scheißkopf online spielen – kostenlos und ohne Anmeldung">
+  <meta property="og:description" content="Scheißkopf und Durak kostenlos im Browser spielen: allein gegen bis zu 7 Bots oder online mit Freunden. Ohne Anmeldung, ohne Werbung, ohne Cookies.">
+  <meta property="og:url" content="https://scheisskopf.de/">
+  <meta property="og:image" content="https://scheisskopf.de/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Menü des Kartenspiels Scheißkopf im Pixel-Look mit aufgefächerten Karten">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./static/favicon.ico" sizes="48x48">
+  <link rel="icon" href="./static/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="./static/apple-touch-icon.png">
+  <link rel="manifest" href="./static/site.webmanifest">
   <link rel="stylesheet" href="./style.css">
   <script>
     // Browser wie Opera GX und Erweiterungen schleusen eigene Skripte ein. Deren Fehler kommen ohne jede Angabe
@@ -12,8 +30,20 @@
       if (!e.error && !e.filename && /^Script error/.test(e.message)) e.stopImmediatePropagation();
     }, true);
   </script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://scheisskopf.de/#website", "url": "https://scheisskopf.de/", "name": "Scheißkopf", "alternateName": "scheisskopf.de", "inLanguage": "de", "publisher": {"@id": "https://scheisskopf.de/#publisher"}}, {"@type": ["VideoGame", "WebApplication"], "name": "Scheißkopf", "url": "https://scheisskopf.de/", "image": "https://scheisskopf.de/og.png", "description": "Scheißkopf und Durak kostenlos im Browser spielen: allein gegen bis zu 7 Bots oder online mit Freunden. Ohne Anmeldung, ohne Werbung, ohne Cookies.", "inLanguage": "de", "genre": "Kartenspiel", "applicationCategory": "GameApplication", "operatingSystem": "Any", "gamePlatform": "Webbrowser", "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8}, "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "publisher": {"@id": "https://scheisskopf.de/#publisher"}}, {"@type": "Organization", "@id": "https://scheisskopf.de/#publisher", "name": "AnySite", "url": "https://anysite.me/"}]}</script>
 </head>
 <body>
+  <!-- Das Spiel ist ein Canvas. Titel und Beschreibung stehen hier noch einmal für Vorleseprogramme und Suchmaschinen. -->
+  <div class="sr-only">
+    <h1>Scheißkopf online spielen</h1>
+    <p>Kartenspiel im Browser: Scheißkopf oder Durak, allein gegen Bots oder online mit Freunden.</p>
+  </div>
+  <noscript>Das Spiel braucht JavaScript. Die Regeln kannst du auch ohne lesen.</noscript>
+  <nav id="links" aria-label="Regeln und Rechtliches">
+    <a href="/regeln/">Spielregeln</a>
+    <a href="/impressum/">Impressum</a>
+    <a href="/datenschutz/">Datenschutz</a>
+  </nav>
   <script type="module" src="./main.ts"></script>
 </body>
 </html>

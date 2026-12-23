@@ -24,6 +24,14 @@ docker compose up -d --build   # http://localhost:8080
 
 Ein nginx ist als Einziges von außen erreichbar. Er liefert den Client aus und reicht `/ws` an den Spielserver weiter. `PORT=80 docker compose up -d` ändert den Port.
 
+## Recht und Suchmaschinen
+
+- `/impressum/`, `/datenschutz/` und `/regeln/` sind eigene HTML-Seiten in `src/client/`. Das Menü verlinkt sie.
+- **Neuer Eintrag im `localStorage`, neuer Dienst oder neue Daten am Server?** Dann die Datenschutzerklärung anpassen. Ein Test prüft, dass alle Einträge dort stehen.
+- Die CSP in `docker/headers.conf` erlaubt nur den eigenen Server. Fremde Schriften, Skripte und Bilder blockiert der Browser.
+- Der nginx im Container schreibt keine Zugriffslogs. Zugesagt sind höchstens 14 Tage, das muss der vorgelagerte Proxy einhalten.
+- `src/client/static/` landet unverändert in `dist/`: `robots.txt`, `sitemap.xml`, Manifest, Vorschaubild `og.png` (Foto des Menüs, 1200x630), Lizenzen und die Icons. `bun run icons` erzeugt die Icons aus `render/art.ts`.
+
 ## Online spielen
 
 1. **Online** wählen und einen Namen eingeben. Er bleibt im `localStorage` gespeichert.
