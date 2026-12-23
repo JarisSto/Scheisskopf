@@ -1,0 +1,15 @@
+services:
+  # Einziger Zugang von außen: liefert den Client aus und reicht /ws weiter
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx.Dockerfile
+    ports:
+      - "${PORT:-8080}:80"
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  server:
+    build: ./server
+    restart: unless-stopped

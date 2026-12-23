@@ -1,0 +1,289 @@
+package lobby
+
+import (
+	"context"
+	"encoding/json"
+	"math/rand/v2"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"scheisskopf/game"
+)
+
+// tester spielt einen echten Client über WebSocket.
+type tester struct {
+	t     *testing.T
+	ws    *websocket.Conn
+	room  *roomInfo
+	view  *view
+	event string
+	errs  []string
+}
+
+type incoming struct {
+	Type, Message string
+	Room          *roomInfo
+	View          *view
+	Event         map[string]any
+}
+
+func setup(t *testing.T) (*Hub, string) {
+	h := NewHub()
+	h.Scale, h.Grace = 0.002, 60*time.Millisecond
+	s := httptest.NewServer(h)
+	t.Cleanup(s.Close)
+	return h, "ws" + strings.TrimPrefix(s.URL, "http")
+}
+
+func dial(t *testing.T, url, name string) *tester {
+	t.Helper()
+	ws, _, err := websocket.Dial(t.Context(), url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws.SetReadLimit(1 << 20)
+	t.Cleanup(func() { ws.CloseNow() })
+	c := &tester{t: t, ws: ws}
+	c.send(`{"type":"hello","name":"` + name + `","token":"token-token-token-` + strings.ReplaceAll(name, "ü", "ue") + `"}`)
+	return c
+}
+
+func (c *tester) send(s string) {
+	c.ws.Write(context.Background(), websocket.MessageText, []byte(s))
+}
+
+// next liest eine Nachricht. false bei Verbindungsende.
+func (c *tester) next() bool {
+	ctx, done := context.WithTimeout(context.Background(), 15*time.Second)
+	defer done()
+	_, b, err := c.ws.Read(ctx)
+	if err != nil {
+		return false
+	}
+	var m incoming
+	if err := json.Unmarshal(b, &m); err != nil {
+		c.t.Error(err)
+	}
+	c.event = ""
+	switch m.Type {
+	case "room":
+		c.room = m.Room
+	case "error":
+		c.errs = append(c.errs, m.Message)
+	case "update":
+		c.view = m.View
+		c.event, _ = m.Event["type"].(string)
+		c.noSecrets()
+	}
+	return true
+}
+
+func (c *tester) until(what string, ok func() bool) {
+	c.t.Helper()
+	for !ok() {
+		if !c.next() {
+			c.t.Fatalf("Verbindung weg beim Warten auf: %s (Fehler: %v)", what, c.errs)
+		}
+	}
+}
+
+func (c *tester) wantErr(want error) {
+	c.t.Helper()
+	n := len(c.errs)
+	c.until(want.Error(), func() bool { return len(c.errs) > n })
+	if c.errs[n] != want.Error() {
+		c.t.Errorf("Fehler %q, erwartet %q", c.errs[n], want)
+	}
+}
+
+func (c *tester) noSecrets() {
+	g := c.view.Game
+	if g == nil {
+		return
+	}
+	for _, d := range g.Draw {
+		if d.R != 0 {
+			c.t.Error("Nachziehstapel verraten")
+		}
+	}
+	for i, p := range g.Players {
+		for _, d := range p.Hand {
+			if (i == c.view.Me) != (d.R != 0) {
+				c.t.Error("Hand falsch verdeckt")
+			}
+		}
+		for _, d := range p.Hidden {
+			if d != nil && d.R != 0 {
+				c.t.Error("Verdeckte Karte verraten")
+			}
+		}
+	}
+}
+
+// play spielt bis zum Ende (oder bis stop) mit und benutzt dafür nur die eigene Sicht.
+func (c *tester) play(stop func() bool) {
+	rng := rand.New(rand.NewPCG(1, 1))
+	last := -1
+	for c.next() {
+		if c.view == nil || stop != nil && stop() {
+			if c.view != nil {
+				return
+			}
+			continue
+		}
+		v := c.view
+		if v.Status == "end" {
+			return
+		}
+		if v.Status == "vote" && v.Votes[v.Me] == nil {
+			c.act(game.Action{Type: "vote", Decks: 2})
+		}
+		g := v.Game
+		if g == nil || v.Reveal != nil {
+			continue
+		}
+		if c.event == "deal" {
+			if a, ok := game.BotStart(g, v.Me, v.StartRanks); ok {
+				c.act(a)
+			}
+		}
+		if g.Phase == game.Play && g.Cur == v.Me && g.Turns != last {
+			last = g.Turns
+			c.act(game.BotTurn(g, v.Me, rng))
+		}
+	}
+	c.t.Error("Verbindung weg während der Partie")
+}
+
+func (c *tester) act(a game.Action) {
+	b, _ := json.Marshal(map[string]any{"type": "action", "action": a})
+	c.send(string(b))
+}
+
+func (c *tester) seats(n int) func() bool {
+	return func() bool { return c.room != nil && len(c.room.Seats) == n }
+}
+
+func TestHostJoinBotsAndFullGame(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":5}`)
+	a.until("Raum", a.seats(1))
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"join","name":" jaris "}`)
+	b.until("beigetreten", b.seats(2))
+	b.send(`{"type":"addBot"}`)
+	b.wantErr(errHost)
+	for range 4 {
+		a.send(`{"type":"addBot"}`)
+	}
+	a.wantErr(errFull)
+	c := dial(t, url, "Tom")
+	c.send(`{"type":"join","name":"Jaris"}`)
+	c.wantErr(errFull)
+	a.send(`{"type":"start"}`)
+
+	done := make(chan bool)
+	go func() { b.play(nil); done <- true }()
+	a.play(nil)
+	<-done
+	for _, p := range []*tester{a, b} {
+		if p.view.Status != "end" || len(p.view.Game.Ranking) != 5 {
+			t.Fatalf("nicht zu Ende: %+v", p.view)
+		}
+	}
+	b.send(`{"type":"start"}`)
+	b.wantErr(errHost)
+	a.view, b.view = nil, nil
+	a.send(`{"type":"start"}`)
+	b.until("neue Partie", func() bool { return b.view != nil && b.view.Status == "vote" })
+}
+
+func TestNamesAreUnique(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":2}`)
+	a.until("Raum", a.seats(1))
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"hello","name":"JARIS","token":"token-token-token-Mia"}`)
+	b.wantErr(errTaken)
+	b.send(`{"type":"hello","name":"<x>","token":"token-token-token-Mia"}`)
+	b.wantErr(errHello)
+	b.send(`{"type":"join","name":"Niemand"}`)
+	b.wantErr(errNoRoom)
+	a.send(`{"type":"start"}`)
+	a.wantErr(errFew)
+}
+
+func TestBotTakesOverAndPlayerReturns(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":3}`)
+	b := dial(t, url, "Mia")
+	a.until("Raum", a.seats(1))
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	a.send(`{"type":"start"}`)
+	b.until("Karten", func() bool { return b.view != nil && b.view.Game != nil })
+	b.ws.CloseNow()
+	a.until("Vertretung", func() bool { return a.view != nil && a.view.Seats[1].Bot })
+	b2 := dial(t, url, "Mia")
+	b2.until("Tisch zurück", func() bool { return b2.view != nil && b2.view.Me == 1 })
+	a.until("Mensch zurück", func() bool { return !a.view.Seats[1].Bot })
+
+	// Absichtlich gehen und über den Namen zurückkommen
+	b2.send(`{"type":"leave"}`)
+	b2.until("draußen", func() bool { return b2.room == nil })
+	a.until("Vertretung", func() bool { return a.view.Seats[1].Bot })
+	x := dial(t, url, "Tom")
+	x.send(`{"type":"join","name":"Jaris"}`)
+	x.wantErr(errRunning)
+	b2.send(`{"type":"join","name":"Jaris"}`)
+	a.until("wieder da", func() bool { return !a.view.Seats[1].Bot })
+}
+
+func TestHostLeavesAndRoomCloses(t *testing.T) {
+	h, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":4}`)
+	a.until("Raum", a.seats(1))
+	a.send(`{"type":"addBot"}`)
+	b := dial(t, url, "Mia")
+	a.until("Bot", a.seats(2))
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(3))
+	a.ws.CloseNow()
+	b.until("neuer Host", func() bool { return len(b.room.Seats) == 2 && b.room.Host == b.room.Me })
+	b.send(`{"type":"start"}`)
+	b.until("Karten", func() bool { return b.view != nil && b.view.Game != nil })
+	b.ws.CloseNow()
+	for range 100 {
+		time.Sleep(10 * time.Millisecond)
+		h.mu.Lock()
+		empty := h.rooms == 0 && len(h.players) == 0 && len(h.names) == 0
+		h.mu.Unlock()
+		if empty {
+			return
+		}
+	}
+	t.Error("Raum oder Spieler bleiben übrig")
+}
+
+func TestKick(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":4}`)
+	a.until("Raum", a.seats(1))
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	a.send(`{"type":"remove","seat":0}`)
+	a.wantErr(errNotNow)
+	a.send(`{"type":"remove","seat":1}`)
+	b.until("draußen", func() bool { return b.room == nil && len(b.errs) == 1 })
+	a.until("Platz frei", a.seats(1))
+}

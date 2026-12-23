@@ -1,0 +1,114 @@
+/** Erzeugt von scripts/sounds.ts, nicht von Hand ändern. */
+import s0 from './karte-waehlen.mp3';
+import s1 from './karte-legen.mp3';
+import s2 from './karten-legen-mehrere.mp3';
+import s3 from './austeilen.mp3';
+import s4 from './nachziehen.mp3';
+import s5 from './tauschen.mp3';
+import s6 from './aufdecken.mp3';
+import s7 from './aufnehmen.mp3';
+import s8 from './zwei-zuruecksetzen.mp3';
+import s9 from './ansage-zwei-zuruecksetzen-1.mp3';
+import s10 from './ansage-zwei-zuruecksetzen-2.mp3';
+import s11 from './ansage-zwei-zuruecksetzen-3.mp3';
+import s12 from './ansage-zwei-zuruecksetzen-4.mp3';
+import s13 from './drei-weiterleiten.mp3';
+import s14 from './ansage-drei-weiterleiten-1.mp3';
+import s15 from './ansage-drei-weiterleiten-2.mp3';
+import s16 from './ansage-drei-weiterleiten-3.mp3';
+import s17 from './ansage-drei-weiterleiten-4.mp3';
+import s18 from './sieben-runter.mp3';
+import s19 from './ansage-sieben-runter-1.mp3';
+import s20 from './ansage-sieben-runter-2.mp3';
+import s21 from './ansage-sieben-runter-3.mp3';
+import s22 from './ansage-sieben-runter-4.mp3';
+import s23 from './acht-aussetzen.mp3';
+import s24 from './ansage-acht-aussetzen-1.mp3';
+import s25 from './ansage-acht-aussetzen-2.mp3';
+import s26 from './ansage-acht-aussetzen-3.mp3';
+import s27 from './ansage-acht-aussetzen-4.mp3';
+import s28 from './zehn-verbrennen.mp3';
+import s29 from './ansage-zehn-verbrennen-1.mp3';
+import s30 from './ansage-zehn-verbrennen-2.mp3';
+import s31 from './ansage-zehn-verbrennen-3.mp3';
+import s32 from './ansage-zehn-verbrennen-4.mp3';
+import s33 from './bombe.mp3';
+import s34 from './ansage-bombe-1.mp3';
+import s35 from './ansage-bombe-2.mp3';
+import s36 from './ansage-bombe-3.mp3';
+import s37 from './ansage-bombe-4.mp3';
+import s38 from './joker.mp3';
+import s39 from './ansage-joker-1.mp3';
+import s40 from './ansage-joker-2.mp3';
+import s41 from './ansage-joker-3.mp3';
+import s42 from './ansage-joker-4.mp3';
+import s43 from './du-bist-dran.mp3';
+import s44 from './ungueltig.mp3';
+import s45 from './letzte-karten.mp3';
+import s46 from './du-bist-fertig.mp3';
+import s47 from './gegner-fertig.mp3';
+import s48 from './gewonnen.mp3';
+import s49 from './davongekommen.mp3';
+import s50 from './scheisskopf.mp3';
+import s51 from './abstimmung.mp3';
+import s52 from './spieler-beitritt.mp3';
+import s53 from './kneipe-schleife.mp3';
+
+/** Adresse jeder Tondatei */
+export const SOUND_FILES = {
+  'karte-waehlen': s0,
+  'karte-legen': s1,
+  'karten-legen-mehrere': s2,
+  'austeilen': s3,
+  'nachziehen': s4,
+  'tauschen': s5,
+  'aufdecken': s6,
+  'aufnehmen': s7,
+  'zwei-zuruecksetzen': s8,
+  'ansage-zwei-zuruecksetzen-1': s9,
+  'ansage-zwei-zuruecksetzen-2': s10,
+  'ansage-zwei-zuruecksetzen-3': s11,
+  'ansage-zwei-zuruecksetzen-4': s12,
+  'drei-weiterleiten': s13,
+  'ansage-drei-weiterleiten-1': s14,
+  'ansage-drei-weiterleiten-2': s15,
+  'ansage-drei-weiterleiten-3': s16,
+  'ansage-drei-weiterleiten-4': s17,
+  'sieben-runter': s18,
+  'ansage-sieben-runter-1': s19,
+  'ansage-sieben-runter-2': s20,
+  'ansage-sieben-runter-3': s21,
+  'ansage-sieben-runter-4': s22,
+  'acht-aussetzen': s23,
+  'ansage-acht-aussetzen-1': s24,
+  'ansage-acht-aussetzen-2': s25,
+  'ansage-acht-aussetzen-3': s26,
+  'ansage-acht-aussetzen-4': s27,
+  'zehn-verbrennen': s28,
+  'ansage-zehn-verbrennen-1': s29,
+  'ansage-zehn-verbrennen-2': s30,
+  'ansage-zehn-verbrennen-3': s31,
+  'ansage-zehn-verbrennen-4': s32,
+  'bombe': s33,
+  'ansage-bombe-1': s34,
+  'ansage-bombe-2': s35,
+  'ansage-bombe-3': s36,
+  'ansage-bombe-4': s37,
+  'joker': s38,
+  'ansage-joker-1': s39,
+  'ansage-joker-2': s40,
+  'ansage-joker-3': s41,
+  'ansage-joker-4': s42,
+  'du-bist-dran': s43,
+  'ungueltig': s44,
+  'letzte-karten': s45,
+  'du-bist-fertig': s46,
+  'gegner-fertig': s47,
+  'gewonnen': s48,
+  'davongekommen': s49,
+  'scheisskopf': s50,
+  'abstimmung': s51,
+  'spieler-beitritt': s52,
+  'kneipe-schleife': s53,
+} as const;
+export type SoundName = keyof typeof SOUND_FILES;

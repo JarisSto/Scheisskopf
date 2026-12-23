@@ -1,0 +1,437 @@
+// Package lobby verwaltet Spieler, Räume und laufende Partien und spricht mit den Clients.
+package lobby
+
+import (
+	crand "crypto/rand"
+	"errors"
+	"math/rand/v2"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"scheisskopf/game"
+)
+
+const maxRooms = 500
+
+var botNames = []string{"Günter", "Uschi", "Kalle", "Rosi", "Horst", "Elke", "Manni"} // Index = Avatar, wie FIGURES im Client
+
+// player ist ein Mensch. Das Token kennt nur sein Browser, damit findet er nach einem Abbruch zurück.
+type player struct {
+	token, name string
+	conn        *client // nil = gerade nicht verbunden
+	room        *room
+	drops       int // Anzahl Abbrüche, entwertet alte Fristen
+}
+
+type seat struct {
+	name   string
+	bot    bool
+	avatar int
+	// token bleibt nach dem Verlassen einer laufenden Partie stehen, damit man zurückkommen kann
+	token string
+	p     *player // nil bei Bots und wenn der Mensch gegangen ist
+}
+
+type room struct {
+	host  *player
+	max   int
+	seats []*seat
+	table *table // nil = noch in der Lobby
+}
+
+// Hub hält den gesamten Zustand. Eine einzige Sperre schützt alles, auch die Timer der Tische.
+type Hub struct {
+	mu      sync.Mutex
+	players map[string]*player // nach Token
+	names   map[string]*player // nach kleingeschriebenem Namen
+	rooms   int
+	// Grace: So lange wartet ein Platz auf jemanden, dessen Verbindung weg ist
+	Grace time.Duration
+	// Scale: 1 = normales Tempo, kleiner = schneller (Tests)
+	Scale float64
+}
+
+func NewHub() *Hub {
+	return &Hub{players: map[string]*player{}, names: map[string]*player{}, Grace: 20 * time.Second, Scale: 1}
+}
+
+type roomSeat struct {
+	Seat
+	Online bool `json:"online"`
+}
+
+type roomInfo struct {
+	Me     int        `json:"me"`
+	Host   int        `json:"host"`
+	Max    int        `json:"max"`
+	Status string     `json:"status"`
+	Seats  []roomSeat `json:"seats"`
+}
+
+type msg map[string]any
+
+var (
+	validName  = regexp.MustCompile(`^[A-Za-zÄÖÜäöüß0-9 .-]{2,12}$`)
+	validToken = regexp.MustCompile(`^[A-Za-z0-9-]{16,64}$`)
+
+	errHello   = errors.New("Name: 2 bis 12 Buchstaben oder Ziffern")
+	errTaken   = errors.New("Der Name ist schon vergeben")
+	errNoRoom  = errors.New("Unter dem Namen läuft kein Spiel")
+	errRunning = errors.New("Das Spiel läuft schon")
+	errFull    = errors.New("Das Spiel ist voll")
+	errHost    = errors.New("Das darf nur der Host")
+	errInRoom  = errors.New("Du bist schon in einem Spiel")
+	errFew     = errors.New("Mindestens 2 Spieler nötig")
+	errServer  = errors.New("Server ist voll, versuch es später")
+)
+
+func nameKey(s string) string { return strings.ToLower(s) }
+
+func cleanName(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// ---- Anmelden und Abmelden ----
+
+func (h *Hub) hello(c *client, name, token string) (*player, error) {
+	name = cleanName(name)
+	if !validName.MatchString(name) || !validToken.MatchString(token) {
+		return nil, errHello
+	}
+	p := h.players[token]
+	if p == nil {
+		p = &player{token: token}
+	}
+	// Im Spiel bleibt der alte Name
+	if p.room == nil {
+		if o := h.names[nameKey(name)]; o != nil && o != p {
+			return nil, errTaken
+		}
+		delete(h.names, nameKey(p.name))
+		p.name = name
+		h.names[nameKey(name)] = p
+		h.players[token] = p
+	}
+	if p.conn != nil && p.conn != c {
+		p.conn.send(msg{"type": "replaced"})
+		p.conn.close()
+	}
+	p.conn = c
+	c.send(msg{"type": "welcome", "name": p.name})
+	r := p.room
+	if r == nil {
+		c.send(msg{"type": "room", "room": nil})
+		return p, nil
+	}
+	i := r.seatOf(p)
+	h.sendRoom(r)
+	if r.table != nil {
+		r.table.setBot(i, false)
+		c.send(resync(r.table, i))
+	}
+	return p, nil
+}
+
+// gone: Verbindung ist weg. Der Platz bleibt eine Weile frei, dann übernimmt ein Bot.
+func (h *Hub) gone(c *client) {
+	p := c.p
+	if p == nil || p.conn != c {
+		return
+	}
+	p.conn = nil
+	p.drops++
+	drop := p.drops
+	r := p.room
+	if r == nil {
+		h.forget(p)
+		return
+	}
+	h.sendRoom(r)
+	h.after(h.Grace, func() {
+		if p.conn != nil || p.room != r || p.drops != drop {
+			return
+		}
+		if r.table == nil {
+			h.leave(p)
+			return
+		}
+		r.table.setBot(r.seatOf(p), true)
+		h.settle(r)
+	})
+}
+
+func (h *Hub) forget(p *player) {
+	delete(h.players, p.token)
+	if h.names[nameKey(p.name)] == p {
+		delete(h.names, nameKey(p.name))
+	}
+}
+
+func (h *Hub) after(d time.Duration, fn func()) {
+	time.AfterFunc(d, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		fn()
+	})
+}
+
+// ---- Räume ----
+
+func (h *Hub) host(p *player, size int) error {
+	switch {
+	case p.room != nil:
+		return errInRoom
+	case size < game.MinPlayers || size > game.MaxPlayers:
+		return errors.New("2 bis 8 Spieler")
+	case h.rooms >= maxRooms:
+		return errServer
+	}
+	h.rooms++
+	r := &room{host: p, max: size}
+	p.room = r
+	r.seats = []*seat{{name: p.name, avatar: -1, token: p.token, p: p}}
+	h.sendRoom(r)
+	return nil
+}
+
+// join: Beitreten über den Namen des Hosts (oder eines Mitspielers).
+func (h *Hub) join(p *player, name string) error {
+	if p.room != nil {
+		return errInRoom
+	}
+	o := h.names[nameKey(cleanName(name))]
+	if o == nil || o.room == nil {
+		return errNoRoom
+	}
+	r := o.room
+	if r.table != nil {
+		// Wer aus der laufenden Partie gegangen ist, darf auf seinen Platz zurück
+		i := slices.IndexFunc(r.seats, func(s *seat) bool { return s.token == p.token })
+		if i < 0 {
+			return errRunning
+		}
+		r.seats[i].p, r.seats[i].name = p, p.name
+		r.table.seats[i].Name = p.name
+		p.room = r
+		h.sendRoom(r)
+		r.table.setBot(i, false)
+		p.conn.send(resync(r.table, i))
+		return nil
+	}
+	if len(r.seats) >= r.max {
+		return errFull
+	}
+	p.room = r
+	r.seats = append(r.seats, &seat{name: p.name, avatar: r.freeAvatar(true), token: p.token, p: p})
+	h.sendRoom(r)
+	return nil
+}
+
+func (h *Hub) addBot(p *player) error {
+	r := p.room
+	if err := lobbyHost(p); err != nil {
+		return err
+	}
+	if len(r.seats) >= r.max {
+		return errFull
+	}
+	a := r.freeAvatar(false)
+	names := slices.Clone(botNames)
+	if a >= 0 {
+		names = slices.Insert(names, 0, botNames[a])
+	}
+	for i := 1; i <= game.MaxPlayers; i++ {
+		names = append(names, "Bot "+strconv.Itoa(i))
+	}
+	i := slices.IndexFunc(names, func(n string) bool {
+		return !slices.ContainsFunc(r.seats, func(s *seat) bool { return nameKey(s.name) == nameKey(n) })
+	})
+	r.seats = append(r.seats, &seat{name: names[i], bot: true, avatar: a})
+	h.sendRoom(r)
+	return nil
+}
+
+// remove: Der Host nimmt einen Bot oder Mitspieler aus der Lobby.
+func (h *Hub) remove(p *player, i int) error {
+	r := p.room
+	if err := lobbyHost(p); err != nil {
+		return err
+	}
+	if i < 0 || i >= len(r.seats) || r.seats[i].p == p {
+		return errNotNow
+	}
+	if o := r.seats[i].p; o != nil {
+		h.leave(o)
+		if o.conn != nil {
+			o.conn.send(msg{"type": "error", "message": "Der Host hat dich entfernt"})
+		}
+		return nil
+	}
+	r.seats = slices.Delete(r.seats, i, i+1)
+	h.sendRoom(r)
+	return nil
+}
+
+func lobbyHost(p *player) error {
+	switch {
+	case p.room == nil || p.room.table != nil:
+		return errNotNow
+	case p.room.host != p:
+		return errHost
+	}
+	return nil
+}
+
+// toLobby: nach dem Ende zurück in den Warteraum. Verlassene Plätze werden frei.
+func (h *Hub) toLobby(p *player) error {
+	r := p.room
+	if r == nil || r.table == nil || r.table.status != "end" {
+		return errNotNow
+	}
+	if r.host != p {
+		return errHost
+	}
+	old := r.table
+	r.table = nil
+	for i := len(r.seats) - 1; i >= 0; i-- {
+		s := r.seats[i]
+		if s.bot || (s.p != nil && !old.seats[i].Bot) {
+			continue
+		}
+		if s.p != nil {
+			s.p.room = nil
+			h.forget(s.p)
+		}
+		r.seats = slices.Delete(r.seats, i, i+1)
+	}
+	h.sendRoom(r)
+	return nil
+}
+
+func (h *Hub) start(p *player) error {
+	if p.room != nil && p.room.table != nil { // Nochmal
+		if err := h.toLobby(p); err != nil {
+			return err
+		}
+	}
+	if err := lobbyHost(p); err != nil {
+		return err
+	}
+	r := p.room
+	if len(r.seats) < game.MinPlayers {
+		return errFew
+	}
+	var seed [32]byte
+	crand.Read(seed[:])
+	t := &table{rng: rand.New(rand.NewChaCha8(seed))}
+	for _, s := range r.seats {
+		t.seats = append(t.seats, Seat{Name: s.name, Bot: s.bot, Avatar: s.avatar})
+	}
+	t.after = func(d time.Duration, fn func()) {
+		h.after(time.Duration(float64(d)*h.Scale), func() {
+			if r.table == t {
+				fn()
+			}
+		})
+	}
+	t.emit = func(ev game.Event) {
+		for i, s := range r.seats {
+			if s.p != nil && s.p.conn != nil {
+				s.p.conn.send(msg{"type": "update", "view": t.viewFor(i), "event": ev})
+			}
+		}
+	}
+	r.table = t
+	h.sendRoom(r)
+	t.start()
+	return nil
+}
+
+// leave: Spieler verlässt den Raum. In einer laufenden Partie spielt ein Bot für ihn weiter.
+func (h *Hub) leave(p *player) {
+	r := p.room
+	if r == nil {
+		return
+	}
+	i := r.seatOf(p)
+	p.room = nil
+	if r.table == nil {
+		r.seats = slices.Delete(r.seats, i, i+1)
+	} else {
+		r.seats[i].p = nil
+		r.table.setBot(i, true)
+	}
+	if p.conn != nil {
+		p.conn.send(msg{"type": "room", "room": nil})
+	} else {
+		h.forget(p)
+	}
+	h.settle(r)
+}
+
+// settle: Host bestimmen und Räume ohne Menschen schließen.
+func (h *Hub) settle(r *room) {
+	present := func(p *player) bool {
+		return p != nil && p.room == r && (p.conn != nil || r.table == nil || !r.table.seats[r.seatOf(p)].Bot)
+	}
+	if !present(r.host) {
+		i := slices.IndexFunc(r.seats, func(s *seat) bool { return present(s.p) && s.p.conn != nil })
+		if i < 0 {
+			i = slices.IndexFunc(r.seats, func(s *seat) bool { return present(s.p) })
+		}
+		if i < 0 {
+			h.rooms--
+			r.table = nil // hält auch alle Timer an
+			for _, s := range r.seats {
+				if s.p != nil {
+					s.p.room = nil
+					h.forget(s.p)
+				}
+			}
+			r.seats = nil
+			return
+		}
+		r.host = r.seats[i].p
+	}
+	h.sendRoom(r)
+}
+
+// resync: ganzer Tisch für jemanden, der (wieder) dazukommt
+func resync(t *table, i int) msg {
+	return msg{"type": "update", "view": t.viewFor(i), "event": nil, "resync": true}
+}
+
+func (r *room) seatOf(p *player) int {
+	return slices.IndexFunc(r.seats, func(s *seat) bool { return s.p == p })
+}
+
+// freeAvatar: Menschen bekommen Figuren von hinten, Bots von vorne. -1 = Standardbild
+func (r *room) freeAvatar(human bool) int {
+	for k := range botNames {
+		if human {
+			k = len(botNames) - 1 - k
+		}
+		if !slices.ContainsFunc(r.seats, func(s *seat) bool { return s.avatar == k }) {
+			return k
+		}
+	}
+	return -1
+}
+
+func (h *Hub) sendRoom(r *room) {
+	info := roomInfo{Host: r.seatOf(r.host), Max: r.max, Status: "lobby"}
+	if r.table != nil {
+		info.Status = "game"
+	}
+	for _, s := range r.seats {
+		info.Seats = append(info.Seats, roomSeat{Seat{s.name, s.bot, s.avatar}, s.bot || (s.p != nil && s.p.conn != nil)})
+	}
+	for i, s := range r.seats {
+		if s.p != nil && s.p.conn != nil {
+			info.Me = i
+			s.p.conn.send(msg{"type": "room", "room": info})
+		}
+	}
+}

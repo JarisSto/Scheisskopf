@@ -1,2 +1,72 @@
-# Schei-kopf
-Scheißkopf Kartenspiel
+# Scheißkopf
+
+Kartenspiel im Pixel-Look: allein gegen 1 bis 7 Bots oder online mit Freunden. Die Spielregeln stehen in [game.md](game.md).
+
+Nötig sind [Bun](https://bun.sh) und [Go](https://go.dev/dl/).
+
+```sh
+bun install
+bun run dev      # Frontend und Backend auf http://localhost:3000, beide laden bei Änderungen neu
+bun run check    # Typprüfung und alle Tests (TypeScript und Go)
+bun run build    # Client nach dist/
+bun run start    # dist/ und Backend ohne Docker auf Port 3000
+```
+
+`PORT` ändert bei `dev` den Port.
+
+## Mit Docker
+
+```sh
+docker compose up -d --build   # http://localhost:8080
+```
+
+Ein nginx ist als Einziges von außen erreichbar. Er liefert den Client aus und reicht `/ws` an den Spielserver weiter. `PORT=80 docker compose up -d` ändert den Port.
+
+## Online spielen
+
+1. **Online** wählen und einen Namen eingeben. Er bleibt im `localStorage` gespeichert.
+2. **Hosten:** Höchstzahl der Spieler einstellen, in der Lobby Bots dazunehmen, starten.
+3. **Beitreten:** den Namen des Hosts eingeben.
+
+- Namen sind eindeutig, solange jemand verbunden ist. Es gibt kein Passwort: Ein zufälliges Token im Browser weist den Spieler aus.
+- Bricht die Verbindung ab, verbindet sich der Client neu. Nach 20 Sekunden spielt ein Bot weiter, bis der Mensch zurück ist.
+- Geht der Host, wird der nächste Mitspieler Host.
+- Alles liegt im Arbeitsspeicher. Ein Neustart des Servers beendet laufende Partien.
+- Es gibt noch kein Zeitlimit pro Zug.
+
+## Aufbau
+
+```
+server/       Go-Backend
+  game/         Regeln, Spielstand, Bots
+  lobby/        Tisch (Ablauf, Tempo), Räume, WebSocket
+src/shared/   Spiellogik im Client, für Bot-Partien ohne Server und für Hinweise beim Legen
+  cards, state      Karten und Spielstand (reine Daten)
+  rules, game, bot  Regeln, Aktionen, Bots
+  view              verdeckt, was ein Spieler nicht sehen darf
+  protocol          Nachrichten zwischen Tisch und Client
+  session, clock    lokaler Spieltisch
+src/client/
+  app, controller, input   Zustand, Züge, Maus und Tastatur
+  settings          Ton, Ansagen, Ausrufe, Effekte an oder aus (localStorage)
+  audio, sounds/    Ton abspielen, Tondateien (erzeugt)
+  net/              local: Tisch im Browser, online: Verbindung zum Server
+  render/           Three.js, Tisch, Karten, Schrift, Knöpfe, Textfelder
+  table/            Kartenpositionen, Ruhelage der Karten im Stapel (pile) und Effekte
+  ui/               Menü, Online und Lobby, Abstimmung, Spielanzeige, Regeln, Einstellungen, Ende
+scripts/      dev (Start von allem), traces (Vorlagen für Go-Tests), sounds (Töne und Ansagen über ElevenLabs)
+sounds/       Seite zum Probehören
+docker/       nginx
+```
+
+## Datenfluss
+
+```
+Client --Action--> Tisch (prüft, rechnet) --TableView + TableEvent--> Client
+```
+
+- Der Tisch besitzt als Einziger den echten Spielstand: online `server/lobby/table.go`, allein `src/shared/session.ts`.
+- Jeder Spieler bekommt nur seine Sicht. Unbekannte Karten haben `r = 0`. Auch die Bots sehen nicht mehr.
+- Der Client zeichnet die Sicht (`TableView`) und spielt zu Ereignissen (`TableEvent`) Effekte ab.
+
+**Regeln ändern:** Sie stehen zweimal, in `src/shared` und in `server/game`. Beides ändern, dann `bun run traces`. Das schreibt Partien des Clients als Vorlage, und `go test` prüft, dass Go genauso spielt.

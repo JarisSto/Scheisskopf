@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scheißkopf</title>
+  <link rel="stylesheet" href="./style.css">
+  <script>
+    // Browser wie Opera GX und Erweiterungen schleusen eigene Skripte ein. Deren Fehler kommen ohne jede Angabe
+    // als "Script error." an und würden im Dev-Modus das Fehlerfenster über das Spiel legen.
+    addEventListener('error', function (e) {
+      if (!e.error && !e.filename && /^Script error/.test(e.message)) e.stopImmediatePropagation();
+    }, true);
+  </script>
+</head>
+<body>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

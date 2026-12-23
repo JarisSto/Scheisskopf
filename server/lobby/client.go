@@ -1,0 +1,167 @@
+package lobby
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"scheisskopf/game"
+)
+
+const (
+	maxMessage = 4096
+	pingEvery  = 25 * time.Second
+	timeout    = 10 * time.Second
+)
+
+// client ist eine WebSocket-Verbindung.
+type client struct {
+	out  chan []byte
+	stop context.CancelFunc
+	p    *player // nil bis zum hello
+}
+
+// send stellt eine Nachricht in die Warteschlange. Wer nicht hinterherkommt, fliegt raus und verbindet sich neu.
+func (c *client) send(m msg) {
+	b, err := json.Marshal(m)
+	if err != nil {
+		panic(err) // nur eigene Datentypen
+	}
+	select {
+	case c.out <- b:
+	default:
+		c.stop()
+	}
+}
+
+// close trennt, nachdem die Warteschlange geschrieben ist.
+func (c *client) close() {
+	select {
+	case c.out <- nil:
+	default:
+		c.stop()
+	}
+}
+
+type request struct {
+	Type   string          `json:"type"`
+	Name   string          `json:"name"`
+	Token  string          `json:"token"`
+	Max    int             `json:"max"`
+	Seat   int             `json:"seat"`
+	Action json.RawMessage `json:"action"`
+}
+
+// ServeHTTP nimmt eine WebSocket-Verbindung an und liest, bis sie endet.
+func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(maxMessage)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	c := &client{out: make(chan []byte, 128), stop: cancel}
+	go c.write(ctx, ws)
+	defer func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.gone(c)
+	}()
+	for {
+		_, data, err := ws.Read(ctx)
+		if err != nil {
+			return
+		}
+		req := request{Seat: -1}
+		if json.Unmarshal(data, &req) != nil {
+			return
+		}
+		h.handle(c, req)
+	}
+}
+
+func (c *client) write(ctx context.Context, ws *websocket.Conn) {
+	defer c.stop()
+	ping := time.NewTicker(pingEvery)
+	defer ping.Stop()
+	limited := func(fn func(context.Context) error) error {
+		wait, done := context.WithTimeout(ctx, timeout)
+		defer done()
+		return fn(wait)
+	}
+	for {
+		var err error
+		select {
+		case <-ctx.Done():
+			return
+		case b := <-c.out:
+			if b == nil {
+				ws.Close(websocket.StatusNormalClosure, "")
+				return
+			}
+			err = limited(func(ctx context.Context) error { return ws.Write(ctx, websocket.MessageText, b) })
+		case <-ping.C:
+			err = limited(ws.Ping)
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func (h *Hub) handle(c *client, req request) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.dispatch(c, req); err != nil {
+		c.send(msg{"type": "error", "message": err.Error()})
+	}
+}
+
+func (h *Hub) dispatch(c *client, req request) error {
+	if req.Type == "hello" {
+		if c.p != nil && (c.p.token != req.Token || c.p.conn != c) {
+			return errNotNow
+		}
+		p, err := h.hello(c, req.Name, req.Token)
+		if err == nil {
+			c.p = p
+		}
+		return err
+	}
+	p := c.p
+	if p == nil || p.conn != c {
+		return errNotNow
+	}
+	switch req.Type {
+	case "host":
+		return h.host(p, req.Max)
+	case "join":
+		return h.join(p, req.Name)
+	case "leave":
+		h.leave(p)
+		return nil
+	case "addBot":
+		return h.addBot(p)
+	case "remove":
+		return h.remove(p, req.Seat)
+	case "start":
+		return h.start(p)
+	case "lobby":
+		return h.toLobby(p)
+	case "action":
+		if p.room == nil || p.room.table == nil {
+			return errNotNow
+		}
+		a := game.NewAction()
+		if json.Unmarshal(req.Action, &a) != nil {
+			return errNotNow
+		}
+		return p.room.table.act(p.room.seatOf(p), a)
+	}
+	return errNotNow
+}

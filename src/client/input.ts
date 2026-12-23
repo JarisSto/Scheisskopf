@@ -1,0 +1,33 @@
+import { app } from './app.ts';
+import { play, unlockAudio } from './audio.ts';
+import { changeSetting, clickCard, laySelection, openOverlay } from './controller.ts';
+import { canvas, size } from './render/stage.ts';
+import { hoveredButton, mainButton, mouse } from './render/widgets.ts';
+import { settings } from './settings.ts';
+import { hoveredCard } from './table/cards.ts';
+import { layout } from './table/layout.ts';
+
+function track(e: PointerEvent): void {
+  mouse.x = (e.clientX * size.dpr) / size.scale;
+  mouse.y = (e.clientY * size.dpr) / size.scale;
+}
+
+export function initInput(): void {
+  canvas.addEventListener('pointermove', track);
+  canvas.addEventListener('pointerleave', () => { mouse.x = mouse.y = -99; });
+  canvas.addEventListener('pointerdown', e => {
+    track(e); unlockAudio();
+    const b = hoveredButton();
+    if (b) { if (b.on) { play('karte-waehlen'); b.fn(); } else play('ungueltig'); return; }
+    const card = hoveredCard();
+    if (card) { clickCard(card.id, card.zone, card.slot); return; }
+    const { x, y } = layout.pile;
+    if (app.view?.status === 'game' && !app.overlay && Math.abs(mouse.x - x) < 60 && Math.abs(mouse.y - y) < 42) laySelection();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.key === 'Escape') { if (app.overlay) openOverlay(null); else if (app.view) app.sel = []; else app.screen = 'menu'; }
+    else if (e.key === 'm') changeSetting('sound', !settings.sound);
+    else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); unlockAudio(); mainButton()?.fn(); }
+  });
+}

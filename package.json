@@ -1,0 +1,23 @@
+{
+  "name": "scheisskopf",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun scripts/dev.ts",
+    "build": "rm -rf dist && bun build src/client/index.html --production --outdir=dist",
+    "start": "cd server && STATIC_DIR=../dist PORT=3000 go run .",
+    "test": "bun test && cd server && go test ./...",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run typecheck && bun run test",
+    "traces": "bun scripts/traces.ts"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "0.170.0",
+    "typescript": "5"
+  }
+}
