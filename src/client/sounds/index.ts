@@ -53,6 +53,8 @@ import s50 from './scheisskopf.mp3';
 import s51 from './abstimmung.mp3';
 import s52 from './spieler-beitritt.mp3';
 import s53 from './kneipe-schleife.mp3';
+import s54 from './modus-scheisskopf.mp3';
+import s55 from './modus-durak.mp3';
 
 /** Adresse jeder Tondatei */
 export const SOUND_FILES = {
@@ -110,5 +112,7 @@ export const SOUND_FILES = {
   'abstimmung': s51,
   'spieler-beitritt': s52,
   'kneipe-schleife': s53,
+  'modus-scheisskopf': s54,
+  'modus-durak': s55,
 } as const;
 export type SoundName = keyof typeof SOUND_FILES;
