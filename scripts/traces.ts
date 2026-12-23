@@ -2,6 +2,10 @@
  * Spielt Bot-Partien mit der TypeScript-Logik und schreibt sie als Vorlage für die Go-Tests.
  * So bleiben beide Regelwerke gleich. Nach Regeländerungen: bun run traces
  */
+import { arschlochBot } from '../src/shared/arschloch/bot.ts';
+import { applyArschloch, createArschloch, finishTrick } from '../src/shared/arschloch/game.ts';
+import { arschlochActors } from '../src/shared/arschloch/rules.ts';
+import { maskArschloch } from '../src/shared/arschloch/view.ts';
 import { botLate, botStart, botSwap, botTurn } from '../src/shared/bot.ts';
 import { durakBot } from '../src/shared/durak/bot.ts';
 import { applyDurak, createDurak, finishBout } from '../src/shared/durak/game.ts';
@@ -39,4 +43,17 @@ for (let n = 2; n <= 6; n++) for (let i = 0; i < 5; i++) {
   durak.push({ start, steps, end: g });
 }
 await Bun.write('server/durak/testdata/traces.json', JSON.stringify(durak));
-console.log(`${games.length} Partien Scheißkopf und ${durak.length} Partien Durak geschrieben`);
+
+const arschloch = [];
+for (let n = 3; n <= 7; n++) for (let i = 0, prev: number[] = []; i < 6; i++) {
+  const g = createArschloch(n, prev, seeded(n * 100 + i)), start = structuredClone(g), steps: unknown[] = [];
+  while (g.phase !== 'over') {
+    const seat = arschlochActors(g)[0] ?? -1; // -1 = Stich abräumen
+    const action = seat < 0 ? null : arschlochBot(maskArschloch(g, seat), seat);
+    steps.push({ seat, action, event: action ? applyArschloch(g, seat, action) : finishTrick(g) });
+  }
+  arschloch.push({ start, steps, end: g });
+  prev = i % 3 < 2 ? g.ranking : []; // Runden mit und ohne Tausch
+}
+await Bun.write('server/arschloch/testdata/traces.json', JSON.stringify(arschloch));
+console.log(`Partien geschrieben: ${games.length} Scheißkopf, ${durak.length} Durak, ${arschloch.length} Arschloch`);

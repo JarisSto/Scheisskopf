@@ -2,7 +2,7 @@
 
 Kartenspiel im Pixel-Look: allein gegen 1 bis 7 Bots oder online mit Freunden. Die Spielregeln stehen in [game.md](game.md).
 
-Im Menü und in der Online-Lobby lässt sich statt Scheißkopf auch **Durak** wählen (2 bis 6 Spieler, Regeln in [durak.md](durak.md)).
+Im Menü und in der Online-Lobby lässt sich statt Scheißkopf auch **Durak** wählen (2 bis 6 Spieler, Regeln in [durak.md](durak.md)) oder **Arschloch** (3 bis 7 Spieler, Regeln in [arschloch.md](arschloch.md)).
 
 Nötig sind [Bun](https://bun.sh) und [Go](https://go.dev/dl/).
 
@@ -50,6 +50,7 @@ Ein nginx ist als Einziges von außen erreichbar. Er liefert den Client aus und 
 server/       Go-Backend
   game/         Regeln, Spielstand, Bots von Scheißkopf
   durak/        dasselbe für Durak
+  arschloch/    dasselbe für Arschloch
   lobby/        Tisch (Ablauf, Tempo), Räume, WebSocket
 src/shared/   Spiellogik im Client, für Bot-Partien ohne Server und für Hinweise beim Legen
   cards, state      Karten und Spielstand (reine Daten)
@@ -59,6 +60,7 @@ src/shared/   Spiellogik im Client, für Bot-Partien ohne Server und für Hinwei
   session, clock    lokaler Spieltisch, Gemeinsames in baseSession
   modes             welche Spiele es gibt
   durak/            Regeln, Spielstand, Bots, Tisch von Durak
+  arschloch/        dasselbe für Arschloch
 src/client/
   app, controller, input   Zustand, Züge, Maus und Tastatur
   settings          Ton, Ansagen, Ausrufe, Effekte an oder aus (localStorage)
@@ -78,8 +80,8 @@ docker/       nginx
 Client --Action--> Tisch (prüft, rechnet) --TableView + TableEvent--> Client
 ```
 
-- Der Tisch besitzt als Einziger den echten Spielstand: online `server/lobby/table.go`, allein `src/shared/session.ts`. Bei Durak sind es `server/lobby/durak.go` und `src/shared/durak/session.ts`.
+- Der Tisch besitzt als Einziger den echten Spielstand: online `server/lobby/table.go`, allein `src/shared/session.ts`. Bei Durak sind es `server/lobby/durak.go` und `src/shared/durak/session.ts`, bei Arschloch die gleichnamigen Dateien.
 - Jeder Spieler bekommt nur seine Sicht. Unbekannte Karten haben `r = 0`. Auch die Bots sehen nicht mehr.
 - Der Client zeichnet die Sicht (`TableView`) und spielt zu Ereignissen (`TableEvent`) Effekte ab.
 
-**Regeln ändern:** Sie stehen zweimal, in `src/shared` und in `server/game`, bei Durak in `src/shared/durak` und `server/durak`. Beides ändern, dann `bun run traces`. Das schreibt Partien des Clients als Vorlage, und `go test` prüft, dass Go genauso spielt.
+**Regeln ändern:** Sie stehen zweimal, in `src/shared` und in `server/game`, bei Durak in `src/shared/durak` und `server/durak`, bei Arschloch in `src/shared/arschloch` und `server/arschloch`. Beides ändern, dann `bun run traces`. Das schreibt Partien des Clients als Vorlage, und `go test` prüft, dass Go genauso spielt.

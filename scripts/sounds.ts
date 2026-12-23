@@ -62,6 +62,7 @@ const SOUNDS: Sound[] = [
 const MODE_CALLS = [
   { name: 'modus-scheisskopf', when: 'Scheißkopf im Menü gewählt', say: 'SCHEIẞKOPF!', tone: 'booming, epic fighting game announcer, shouting' },
   { name: 'modus-durak', when: 'Durak im Menü gewählt', say: 'Durak!', tone: 'deep, powerful announcer, short and punchy' },
+  { name: 'modus-arschloch', when: 'Arschloch im Menü gewählt', say: 'ARSCHLOCH!', tone: 'booming, epic fighting game announcer, shouting' },
 ];
 
 /** Eine zu erzeugende Datei: Geräusch oder Ansage */

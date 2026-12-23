@@ -36,6 +36,7 @@ export class Session extends BaseSession {
     return {
       mode: 'scheisskopf',
       durak: null,
+      arschloch: null,
       me: seat,
       seats: this.seats,
       status: this.status,

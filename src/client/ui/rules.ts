@@ -25,6 +25,14 @@ const RULES: Record<Mode, [string, string][]> = { scheisskopf: [
   ['Mehr', 'Nachlegen dürfen nur die direkten Nachbarn des Verteidigers, und nur Werte, die schon liegen. Höchstens 6 Angriffskarten und nie mehr, als der Verteidiger Karten hat.'],
   ['Ende', 'Alles geschlagen: Karten weg, der Verteidiger greift an. Sonst nimmt er alles auf und setzt mit dem Angriff aus.'],
   ['Ziehen', 'Danach füllen alle auf 6 Karten auf, der Angreifer zuerst, der Verteidiger zuletzt.'],
+], arschloch: [
+  ['Ziel', 'Werde als Erster alle Karten los, dann bist du Präsident. Wer als Letzter noch Karten hat, ist das Arschloch.'],
+  ['Karten', '52 Karten, alle werden verteilt. Die 3 ist die niedrigste, dann aufwärts bis zum Ass. Die 2 ist die höchste.'],
+  ['Start', 'In der ersten Runde kommt raus, wer die Kreuz 3 hat. Danach immer das Arschloch der letzten Runde.'],
+  ['Legen', 'Wer rauskommt, legt eine Karte oder mehrere vom selben Wert. Die anderen müssen genauso viele mit höherem Wert legen oder passen.'],
+  ['Passen', 'Geht jederzeit, auch wenn du könntest. Du bist dann bis zum nächsten Stich raus.'],
+  ['Stich', 'Will niemand mehr, kommen die Karten weg. Wer zuletzt gelegt hat, kommt raus. Eine 2 beendet den Stich sofort.'],
+  ['Tausch', 'Vor jeder weiteren Runde gibt das Arschloch dem Präsidenten seine 2 besten Karten und bekommt 2 beliebige zurück. Ab 4 Spielern tauschen die beiden Vizes genauso eine Karte.'],
 ] };
 
 export function drawRules(): void {

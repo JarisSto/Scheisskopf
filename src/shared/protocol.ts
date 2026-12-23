@@ -2,11 +2,12 @@
  * Alles, was zwischen Spieltisch und Client ausgetauscht wird. Reines JSON,
  * damit es später unverändert über einen WebSocket laufen kann.
  */
+import type { ArschlochState } from './arschloch/state.ts';
 import type { Card } from './cards.ts';
 import type { DurakState } from './durak/state.ts';
 import type { GameState } from './state.ts';
 
-export type Mode = 'scheisskopf' | 'durak';
+export type Mode = 'scheisskopf' | 'durak' | 'arschloch';
 
 export interface Seat {
   name: string;
@@ -33,7 +34,15 @@ export type DurakAction =
   /** Nichts mehr nachlegen */
   | { type: 'pass' };
 
-export type Action = GameAction | DurakAction | { type: 'vote'; decks: 1 | 2 };
+export type ArschlochAction =
+  /** Gleiche Karten legen, zum Eröffnen oder Überbieten */
+  | { type: 'play'; cards: number[] }
+  /** Bis zum nächsten Stich aussetzen */
+  | { type: 'pass' }
+  /** Kartentausch: diese Karten abgeben */
+  | { type: 'give'; cards: number[] };
+
+export type Action = GameAction | DurakAction | ArschlochAction | { type: 'vote'; decks: 1 | 2 };
 
 // ---- Tisch -> Client ----
 export type GameEvent =
@@ -53,9 +62,17 @@ export type DurakEvent =
   /** Angriff vorbei, seat = Verteidiger: alles geschlagen oder alles aufgenommen */
   | { type: 'beaten' | 'pickUp'; seat: number; count: number; finished: number[] };
 
+export type ArschlochEvent =
+  | { type: 'give'; seat: number; to: number; count: number }
+  | { type: 'lay'; seat: number; count: number; r: number; first: boolean; done: boolean }
+  | { type: 'pass'; seat: number }
+  /** Stich vorbei, seat hat ihn gewonnen */
+  | { type: 'trick'; seat: number; count: number };
+
 export type TableEvent =
   | GameEvent
   | DurakEvent
+  | ArschlochEvent
   | { type: 'vote'; seat: number }
   | { type: 'deal' }
   /** Karten liegen kurz sichtbar auf dem Stapel, bevor der Zug ausgewertet wird */
@@ -75,6 +92,8 @@ export interface TableView {
   game: GameState | null;
   /** Spielstand bei Durak */
   durak: DurakState | null;
+  /** Spielstand bei Arschloch */
+  arschloch: ArschlochState | null;
   startRanks: number[];
   reveal: Reveal | null;
 }

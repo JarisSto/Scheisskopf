@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"scheisskopf/arschloch"
 	"scheisskopf/durak"
 	"scheisskopf/game"
 )
@@ -22,6 +23,7 @@ const maxRooms = 500
 const (
 	modeScheisskopf = "scheisskopf"
 	modeDurak       = "durak"
+	modeArschloch   = "arschloch"
 )
 
 // maxPlayers: 0 = unbekanntes Spiel
@@ -31,8 +33,17 @@ func maxPlayers(mode string) int {
 		return game.MaxPlayers
 	case modeDurak:
 		return durak.MaxPlayers
+	case modeArschloch:
+		return arschloch.MaxPlayers
 	}
 	return 0
+}
+
+func minPlayers(mode string) int {
+	if mode == modeArschloch {
+		return arschloch.MinPlayers
+	}
+	return game.MinPlayers
 }
 
 var botNames = []string{"Günter", "Uschi", "Kalle", "Rosi", "Horst", "Elke", "Manni"} // Index = Avatar, wie FIGURES im Client
@@ -59,7 +70,8 @@ type room struct {
 	host  *player
 	max   int
 	seats []*seat
-	table *table // nil = noch in der Lobby
+	table *table  // nil = noch in der Lobby
+	last  []*seat // Arschloch: Rangfolge der letzten Runde
 }
 
 // Hub hält den gesamten Zustand. Eine einzige Sperre schützt alles, auch die Timer der Tische.
@@ -106,7 +118,8 @@ var (
 	errHost    = errors.New("Das darf nur der Host")
 	errInRoom  = errors.New("Du bist schon in einem Spiel")
 	errFew     = errors.New("Mindestens 2 Spieler nötig")
-	errMany    = errors.New("Durak geht nur mit 2 bis 6 Spielern")
+	errFew3    = errors.New("Arschloch geht erst ab 3 Spielern")
+	errMany    = errors.New("Für dieses Spiel seid ihr zu viele")
 	errServer  = errors.New("Server ist voll, versuch es später")
 )
 
@@ -206,8 +219,8 @@ func (h *Hub) host(p *player, size int, mode string) error {
 		return errInRoom
 	case maxPlayers(mode) == 0:
 		return errNotNow
-	case size < game.MinPlayers || size > maxPlayers(mode):
-		return errors.New("2 bis " + strconv.Itoa(maxPlayers(mode)) + " Spieler")
+	case size < minPlayers(mode) || size > maxPlayers(mode):
+		return errors.New(strconv.Itoa(minPlayers(mode)) + " bis " + strconv.Itoa(maxPlayers(mode)) + " Spieler")
 	case h.rooms >= maxRooms:
 		return errServer
 	}
@@ -231,7 +244,7 @@ func (h *Hub) setMode(p *player, mode string) error {
 	case len(r.seats) > most:
 		return errMany
 	}
-	r.mode, r.max = mode, min(r.max, most)
+	r.mode, r.max = mode, max(minPlayers(mode), min(r.max, most))
 	h.sendRoom(r)
 	return nil
 }
@@ -334,7 +347,12 @@ func (h *Hub) toLobby(p *player) error {
 		return errHost
 	}
 	old := r.table
-	r.table = nil
+	r.table, r.last = nil, nil
+	if old.arschloch != nil {
+		for _, i := range old.arschloch.Ranking {
+			r.last = append(r.last, r.seats[i])
+		}
+	}
 	for i := len(r.seats) - 1; i >= 0; i-- {
 		s := r.seats[i]
 		if s.bot || (s.p != nil && !old.seats[i].Bot) {
@@ -360,12 +378,15 @@ func (h *Hub) start(p *player) error {
 		return err
 	}
 	r := p.room
-	if len(r.seats) < game.MinPlayers {
+	if len(r.seats) < minPlayers(r.mode) {
+		if r.mode == modeArschloch {
+			return errFew3
+		}
 		return errFew
 	}
 	var seed [32]byte
 	crand.Read(seed[:])
-	t := &table{mode: r.mode, rng: rand.New(rand.NewChaCha8(seed))}
+	t := &table{mode: r.mode, prev: r.standing(), rng: rand.New(rand.NewChaCha8(seed))}
 	for _, s := range r.seats {
 		t.seats = append(t.seats, Seat{Name: s.name, Bot: s.bot, Avatar: s.avatar})
 	}
@@ -387,6 +408,21 @@ func (h *Hub) start(p *player) error {
 	h.sendRoom(r)
 	t.start()
 	return nil
+}
+
+// standing: Rangfolge der letzten Runde als Plätze. Wer gegangen ist, fällt heraus.
+// Sitzt jemand Neues am Tisch, geht es ohne Tausch von vorn los.
+func (r *room) standing() []int {
+	out := []int{}
+	for _, s := range r.last {
+		if i := slices.Index(r.seats, s); i >= 0 {
+			out = append(out, i)
+		}
+	}
+	if len(out) != len(r.seats) {
+		return nil
+	}
+	return out
 }
 
 // leave: Spieler verlässt den Raum. In einer laufenden Partie spielt ein Bot für ihn weiter.

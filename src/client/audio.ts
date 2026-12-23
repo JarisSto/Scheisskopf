@@ -114,7 +114,8 @@ export function announceMode(mode: Mode): void {
   if (ac.state !== 'running') { void ac.resume().then(() => { if (ac?.state === 'running') announceMode(mode); }); return; }
   hush();
   hall ??= arena(ac, master);
-  const voice = start(`modus-${mode}`, 0.12, MODE_VOICE);
+  // Für neue Spiele fehlt die Aufnahme vielleicht noch, dann bleibt es beim Paukenschlag
+  const name = `modus-${mode}`, voice = name in SOUND_FILES ? start(name as SoundName, 0.12, MODE_VOICE) : null;
   voice?.gain.connect(hall);
   speaking = [start('du-bist-fertig', 0, 0.6), voice].filter(s => s !== null);
 }
