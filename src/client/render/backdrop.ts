@@ -76,7 +76,7 @@ function paint(cx: number, cy: number, rail: number): HTMLCanvasElement {
   return c;
 }
 
-const MOODS: Record<number, string> = { 15: C.red, 7: '#5b95dc', 10: C.amber, 8: C.skin, 2: C.teal };
+const MOODS: Record<number, string> = { 15: C.red, 7: '#5b95dc', 10: C.amber, 8: C.lilac, 2: C.teal };
 const goal = new THREE.Color();
 let painted = '', waveT = 9, waveSize = 0;
 

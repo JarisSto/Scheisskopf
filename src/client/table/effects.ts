@@ -143,11 +143,11 @@ export function playEvent(e: Exclude<TableEvent, DurakEvent | ArschlochEvent>, v
         if (e.r === 2) icons('fresh', x, y, C.teal, 4, [0, -50], 0);
         else if (e.r === 3) icons('pass', x, y, C.leaf, 5, [110, 0], 0);
         else if (e.r === 7) icons('down', x, y, '#5b95dc', 5, [0, 60]);
-        else if (e.r === 8) icons('pause', x, y, C.skin, 3 * e.count, [0, -45], 0);
+        else if (e.r === 8) icons('skip', x, y, C.lilac, 3 * e.count, [0, -45], 0);
       }
 
       for (const s of e.skipped) { skips.set(s, app.now + 1.7); feel(s, -1); }
-      if (e.skipped.length) shout(e.skipped.includes(view.me) ? 'Du setzt aus!' : 'Aussetzen!', C.skin, e.skipped.includes(view.me));
+      if (e.skipped.length) shout(e.skipped.includes(view.me) ? 'Du setzt aus!' : 'Aussetzen!', C.lilac, e.skipped.includes(view.me));
       if (e.done) celebrate(view, e.seat, view.game!.ranking[0] === e.seat, view.game!.phase === 'over');
     }
   }

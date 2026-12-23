@@ -12,7 +12,7 @@ export const ART = {
   fresh: ['..XXXXX...X', '.XX...XX.XX', 'XX.....XXXX', 'X.......XXX', 'X......XXXX', 'X..........', 'X.........X', 'XX.......XX', '.XX.....XX.', '..XXXXXXX..'],
   pass: ['.....X.....', '.....XX....', 'XXXXXXXX...', 'XXXXXXXXX..', 'XXXXXXXXXX.', 'XXXXXXXXX..', 'XXXXXXXX...', '.....XX....', '.....X.....'],
   down: ['...XXXXX...', '...XXXXX...', '...XXXXX...', '...XXXXX...', 'XXXXXXXXXXX', '.XXXXXXXXX.', '..XXXXXXX..', '...XXXXX...', '....XXX....', '.....X.....'],
-  pause: ['XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX', 'XXXX..XXXX'],
+  skip: ['...XXXXXX.....', '..XXXXXXXX....', '.XXX....XXX...', 'XXX......XXX..', 'XX..oo....XX..', 'XX.oooo...XX..', 'XX.oooo.XXXXXX', '....oo...XXXX.', '...oooo...XX..', '..oooooo......', '..oooooo......'],
   gear: ['....XXX....', '.XX.XXX.XX.', '.XXXXXXXXX.', '..XXXXXXX..', 'XXXX...XXXX', 'XXXX...XXXX', 'XXXX...XXXX', '..XXXXXXX..', '.XXXXXXXXX.', '.XX.XXX.XX.', '....XXX....'],
   head: ['.......XX.......', '......XXX.......', '......XXXX......', '....XXXXXXX.....', '...XoXXXXXXX....', '...XXXXXXXXX....', '..XXXXXXXXXXX...', '.XXwwXXXXwwXXX..', '.XXwkXXXXwkXXX..', '.XXXXXXXXXXXXX..', 'XXoXkkkkkkkXXXX.', 'XXXXXkwwwkXXXXX.', 'XXXXXXXXXXXXXXX.', '.XXXXXXXXXXXXX..']
 } satisfies Record<string, string[]>;
