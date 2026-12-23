@@ -1,6 +1,6 @@
 # Durak – Spielregeln
 
-Zweiter Spielmodus, Variante **Podkidnoi** (mit Nachlegen). Besonderheit: Nachlegen dürfen nur die direkten Nachbarn des Verteidigers.
+Zweiter Spielmodus, eine Mischung aus **Podkidnoi** (mit Nachlegen) und **Perewodnoi** (mit Weiterleiten). Besonderheit: Nachlegen dürfen nur die direkten Nachbarn des Verteidigers.
 
 ## 1. Ziel
 
@@ -17,11 +17,16 @@ Alle Karten loswerden. Wer am Ende als Einziger noch Karten hat, ist der **Durak
 
 1. **Eröffnen:** Der Angreifer legt eine Karte oder mehrere vom selben Wert. Verteidiger ist der nächste Spieler im Kreis.
 2. **Schlagen:** Der Verteidiger schlägt jede Karte einzeln, mit einer höheren Karte derselben Farbe oder mit Trumpf. Einen Trumpf schlägt nur ein höherer Trumpf.
-3. **Nachlegen:** Erlaubt sind nur Werte, die schon auf dem Tisch liegen, egal ob als Angriff oder Abwehr.
-   - Nachlegen dürfen nur die beiden **direkten Nachbarn des Verteidigers**: der Angreifer und der Spieler auf der anderen Seite. Fertige Spieler zählen dabei nicht als Nachbarn. Die Nachbarn stehen zu Beginn des Angriffs fest.
+3. **Weiterleiten:** Statt zu schlagen darf der Verteidiger den Angriff an den nächsten Spieler weiterleiten. Dazu legt er eine Karte oder mehrere vom **selben Wert** wie die Angriffskarten dazu, die Farbe ist egal.
+   - Nur solange noch keine Karte geschlagen ist und er nicht aufnimmt.
+   - Nur wenn der nächste Spieler mindestens so viele Handkarten hat, wie dann Angriffskarten liegen, höchstens 6.
+   - Wer weiterleitet, ist der neue Angreifer. Der nächste Spieler verteidigt und darf selbst wieder weiterleiten. Zu zweit geht der Angriff also zurück.
+   - Nachbarn sind jetzt die des neuen Verteidigers. Der erste Angreifer darf nur noch nachlegen, wenn er dazugehört.
+4. **Nachlegen:** Erlaubt sind nur Werte, die schon auf dem Tisch liegen, egal ob als Angriff oder Abwehr.
+   - Nachlegen dürfen nur die beiden **direkten Nachbarn des Verteidigers**: der Angreifer und der Spieler auf der anderen Seite. Fertige Spieler zählen dabei nicht als Nachbarn. Die Nachbarn stehen zu Beginn des Angriffs fest und ändern sich nur durch Weiterleiten.
    - Höchstens **6** Angriffskarten und nie mehr, als der Verteidiger zu Beginn des Angriffs auf der Hand hatte.
    - Beide Nachbarn dürfen jederzeit nachlegen, es gibt keine Reihenfolge. Wer nichts Passendes hat, wird übersprungen. Wer fertig sagt, darf erst wieder, wenn eine neue Karte liegt.
-4. **Aufnehmen:** Solange eine Karte ungeschlagen ist, darf der Verteidiger aufgeben, auch freiwillig. Die Nachbarn dürfen dann noch dazulegen.
+5. **Aufnehmen:** Solange eine Karte ungeschlagen ist, darf der Verteidiger aufgeben, auch freiwillig. Die Nachbarn dürfen dann noch dazulegen.
 
 ## 4. Ende des Angriffs
 

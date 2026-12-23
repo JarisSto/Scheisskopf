@@ -121,7 +121,7 @@ func TestBadInputChangesNothing(t *testing.T) {
 	id := g.Players[g.Attacker].Hand[0].ID
 	for _, in := range []string{
 		`{}`, `{"type":"attack"}`, `{"type":"attack","cards":[]}`, `{"type":"attack","cards":[999]}`, `{"type":"attack","cards":[-1]}`,
-		`{"type":"defend"}`, `{"type":"defend","slot":0,"card":0}`, `{"type":"take"}`, `{"type":"pass"}`, `{"type":"play","cards":[0]}`,
+		`{"type":"defend"}`, `{"type":"defend","slot":0,"card":0}`, `{"type":"transfer"}`, `{"type":"transfer","cards":[0]}`, `{"type":"take"}`, `{"type":"pass"}`, `{"type":"play","cards":[0]}`,
 	} {
 		for seat := range 3 {
 			a := game.NewAction()

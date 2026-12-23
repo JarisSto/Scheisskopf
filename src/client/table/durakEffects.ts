@@ -21,6 +21,14 @@ export function playDurakEvent(e: DurakEvent, view: TableView): void {
       say(view, e.seat, e.first ? ['Na los!', 'Bitte sehr!', 'Mach was!'] : ['Hier, noch was!', 'Nachschlag!', 'Die auch noch!'], e.first ? 0.3 : 0.6);
       break;
     }
+    case 'transfer': {
+      layCards(e.count); play('drei-weiterleiten');
+      for (let i = n - e.count; i < n; i++) { const p = pairPos(i, n); dust(p.x, p.y); icons('pass', p.x, p.y, C.leaf, 4, [110, 0], 0); }
+      feel(e.seat, 1); feel(e.to, -1);
+      shout(e.to === view.me ? `${name} leitet an dich weiter!` : me ? 'Weitergeleitet!' : `${name} leitet weiter`, C.leaf);
+      say(view, e.seat, ['Nee, danke.', 'Weiter!', 'Für dich!'], 0.7);
+      break;
+    }
     case 'defend': {
       layCards(1);
       const slot = g.pairs.findLastIndex(p => p.d), { x, y } = pairPos(slot, n);

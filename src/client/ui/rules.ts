@@ -20,6 +20,7 @@ const RULES: Record<Mode, [string, string][]> = { scheisskopf: [
   ['Karten', '36 Karten, 6 bis Ass, jeder bekommt 6. Die quer liegende Karte bestimmt den Trumpf. Der niedrigste Trumpf fängt an.'],
   ['Legen', 'Du greifst deinen linken Nachbarn an, mit einer Karte oder mehreren vom selben Wert.'],
   ['Abwehr', 'Schlag jede Karte mit einer höheren derselben Farbe oder mit Trumpf. Trumpf schlägt nur ein höherer Trumpf.'],
+  ['Weiter', 'Statt zu schlagen kannst du mit einer Karte vom selben Wert an den nächsten Spieler weiterleiten. Nur solange nichts geschlagen ist und er genug Karten hat.'],
   ['Mehr', 'Nachlegen dürfen nur die direkten Nachbarn des Verteidigers, und nur Werte, die schon liegen. Höchstens 6 Angriffskarten und nie mehr, als der Verteidiger Karten hat.'],
   ['Ende', 'Alles geschlagen: Karten weg, der Verteidiger greift an. Sonst nimmt er alles auf und setzt mit dem Angriff aus.'],
   ['Ziehen', 'Danach füllen alle auf 6 Karten auf, der Angreifer zuerst, der Verteidiger zuletzt.'],

@@ -2,7 +2,7 @@
 import type { Card, Rng } from '../cards.ts';
 import { RuleError } from '../game.ts';
 import type { DurakAction, DurakEvent } from '../protocol.ts';
-import { canAttack, canDefend, canGiveUp, canPass, boutOver, DURAK_HAND, DURAK_MAX_PLAYERS, MAX_ATTACK, nextActive, stuck } from './rules.ts';
+import { boutOver, canAttack, canDefend, canGiveUp, canPass, canTransfer, DURAK_HAND, DURAK_MAX_PLAYERS, MAX_ATTACK, nextActive, stuck } from './rules.ts';
 import type { DurakState } from './state.ts';
 
 /** 36 Karten: 6 bis Ass */
@@ -34,12 +34,17 @@ export function createDurak(n: number, rng: Rng = Math.random): DurakState {
 }
 
 function openBout(g: DurakState, attacker: number): void {
-  g.attacker = attacker;
-  g.defender = nextActive(g, attacker);
-  g.throwers = [...new Set([attacker, nextActive(g, g.defender)])];
   g.passed = [];
   g.taking = false;
   g.pairs = [];
+  aim(g, attacker);
+}
+
+/** Richtet den Angriff auf den Spieler nach `attacker` und bestimmt dessen Nachbarn */
+function aim(g: DurakState, attacker: number): void {
+  g.attacker = attacker;
+  g.defender = nextActive(g, attacker);
+  g.throwers = [...new Set([attacker, nextActive(g, g.defender)])];
   g.limit = Math.min(MAX_ATTACK, g.players[g.defender]!.hand.length);
 }
 
@@ -61,6 +66,13 @@ export function applyDurak(g: DurakState, seat: number, a: DurakAction): DurakEv
       pair.d = card;
       p.hand = p.hand.filter(c => c !== card);
       return { type: 'defend', seat, trump: card.s === g.trump.s && pair.a.s !== g.trump.s, done: laid(g, seat) };
+    }
+    case 'transfer': {
+      if (!Array.isArray(a.cards) || !canTransfer(g, seat, a.cards)) throw new RuleError('Weiterleiten nicht erlaubt');
+      for (const id of a.cards) g.pairs.push({ a: p.hand.find(c => c.id === id)!, d: null });
+      p.hand = p.hand.filter(c => !a.cards.includes(c.id));
+      aim(g, seat);
+      return { type: 'transfer', seat, to: g.defender, count: a.cards.length, done: laid(g, seat) };
     }
     case 'take':
       if (!canGiveUp(g, seat)) throw new RuleError('Aufnehmen nicht erlaubt');

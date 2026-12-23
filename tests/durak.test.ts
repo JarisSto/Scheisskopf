@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Card } from '../src/shared/cards.ts';
 import { durakBot } from '../src/shared/durak/bot.ts';
 import { applyDurak, createDurak, finishBout } from '../src/shared/durak/game.ts';
-import { actors, boutOver, canAttack, canDefend } from '../src/shared/durak/rules.ts';
+import { actors, boutOver, canAttack, canDefend, canTransfer } from '../src/shared/durak/rules.ts';
 import { DurakSession } from '../src/shared/durak/session.ts';
 import type { DurakState } from '../src/shared/durak/state.ts';
 import { maskDurak } from '../src/shared/durak/view.ts';
@@ -74,6 +74,44 @@ describe('Nachlegen', () => {
   });
 });
 
+describe('Weiterleiten', () => {
+  const transfer = (g: DurakState, ...idx: number[]) => applyDurak(g, g.defender, { type: 'transfer', cards: idx.map(i => id(g, g.defender, i)) });
+  test('gleicher Wert: der Nächste verteidigt, Nachbarn sind neu', () => {
+    const g = table(['7h 14h', '7d 8h', '9h 9d 10s', '7s 11s'], '6d');
+    attack(g, 0, 0);
+    expect(transfer(g, 0)).toEqual({ type: 'transfer', seat: 1, to: 2, count: 1, done: false });
+    expect([g.attacker, g.defender, g.throwers, g.limit, actors(g)]).toEqual([1, 2, [1, 3], 3, [2]]);
+    // Der erste Angreifer ist kein Nachbar mehr, der neue schon
+    g.players[0]!.hand.push({ id: 50, r: 7, s: 3 });
+    expect(canAttack(g, 0, [50])).toBe(false);
+    expect(canAttack(g, 3, [id(g, 3, 0)])).toBe(true);
+  });
+  test('mehrere Karten auf einmal und mehrmals hintereinander', () => {
+    const g = table(['7h 14h', '7d 7s 8h', '7c 8d 9d 10d 11d', '8s 9s 10s 11s'], '6d');
+    attack(g, 0, 0); transfer(g, 0, 1); transfer(g, 0);
+    expect([g.pairs.length, g.attacker, g.defender]).toEqual([4, 2, 3]);
+  });
+  test('zu zweit geht der Angriff zurück', () => { const g = table(['7h 14h 13h', '7d 8h'], '6d'); attack(g, 0, 0); transfer(g, 0); expect([g.attacker, g.defender, g.throwers]).toEqual([1, 0, [1]]); });
+  test('nicht mit anderem Wert, nicht nach dem Schlagen, nicht beim Aufnehmen', () => {
+    const start = () => { const g = table(['7h 7s 14h', '7d 8h 9s', '9h 9d 10s'], '6d'); attack(g, 0, 0, 1); return g; };
+    let g = start(); const seven = [id(g, 1, 0)];
+    expect(canTransfer(g, 1, seven)).toBe(true);
+    expect(canTransfer(g, 1, [id(g, 1, 1)])).toBe(false);
+    expect(canTransfer(g, 2, [id(g, 2, 0)])).toBe(false);
+    defend(g, 1, 0); expect(canTransfer(g, 1, seven)).toBe(false);
+    g = start(); applyDurak(g, 1, { type: 'take' }); expect(canTransfer(g, 1, seven)).toBe(false);
+  });
+  test('nur wenn der Nächste genug Handkarten hat', () => { const g = table(['7h 14h', '7d 8h', '9h'], ''); attack(g, 0, 0); expect(canTransfer(g, 1, [id(g, 1, 0)])).toBe(false); });
+  test('nicht an sich selbst, wenn sonst alle fertig sind', () => { const g = table(['7h', '7d 8h']); attack(g, 0, 0); expect(canTransfer(g, 1, [id(g, 1, 0)])).toBe(false); });
+  test('mit der letzten Karte weiterleiten und fertig sein', () => {
+    const g = table(['7h 14h', '7d', '6h 6d 9d']);
+    attack(g, 0, 0);
+    expect(transfer(g, 0)).toMatchObject({ done: true, to: 2 });
+    applyDurak(g, 2, { type: 'take' }); finishBout(g);
+    expect([g.ranking, g.attacker, g.defender]).toEqual([[1], 0, 2]);
+  });
+});
+
 describe('Rundenende', () => {
   test('alles geschlagen: weg damit, der Verteidiger greift an, der Angreifer zieht zuerst', () => {
     const g = table(['7h 14h', '8h 13d', '9d 10d'], '6d 9s 10s 11s 12s 13s');
@@ -112,7 +150,7 @@ test('1.000 Bot-Partien enden, ohne Karten zu verlieren', () => {
 
 test('kaputte Eingaben ändern nichts', () => {
   const g = table(['7h 7d', '8h', '7s']), before = JSON.stringify(g), a = id(g, 0, 0);
-  const bad: unknown[] = [{ type: 'attack' }, { type: 'attack', cards: [] }, { type: 'attack', cards: [a, a] }, { type: 'attack', cards: [999] }, { type: 'defend' }, { type: 'defend', card: a, slot: -1 }, { type: 'take' }, { type: 'pass' }, { type: 'play', cards: [a] }, {}];
+  const bad: unknown[] = [{ type: 'attack' }, { type: 'attack', cards: [] }, { type: 'attack', cards: [a, a] }, { type: 'attack', cards: [999] }, { type: 'transfer' }, { type: 'transfer', cards: [a] }, { type: 'defend' }, { type: 'defend', card: a, slot: -1 }, { type: 'take' }, { type: 'pass' }, { type: 'play', cards: [a] }, {}];
   for (const x of bad) for (const seat of [0, 1]) expect(() => applyDurak(g, seat, x as never)).toThrow(RuleError);
   expect(JSON.stringify(g)).toBe(before);
 });

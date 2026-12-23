@@ -37,6 +37,13 @@ export function button(x: number, y: number, w: number, h: number, label: string
   text(ui, label, b.x + w / 2, b.y + dy + Math.round((h - 1 - 7 * k) / 2), { k, a: 0.5, col: on ? (light ? C.ink : C.cream) : C.mauve });
 }
 
+/** Klickfläche ohne eigenes Bild, z. B. ein Kartenplatz. Rückgabe: Maus ist darüber. */
+export function hotspot(x: number, y: number, w: number, h: number, fn: () => void): boolean {
+  const b = { x, y, w, h, fn, on: true, main: false };
+  buttons.push(b);
+  return inside(b);
+}
+
 const fields = new Map<string, { el: HTMLInputElement; used: boolean }>();
 
 export interface FieldOptions { value: string; max: number; hint?: string; label: string; onInput: (s: string) => void; onEnter?: () => void }
