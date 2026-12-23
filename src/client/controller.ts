@@ -163,6 +163,12 @@ export function laySelection(): void {
   send({ type: 'play', cards });
 }
 
+/** Karten, die ich gerade zwischenwerfen darf, obwohl ein anderer dran ist */
+export function lateCards(): number[] {
+  const t = table();
+  return t && !t.view.reveal && t.g.phase === 'play' && t.g.cur !== t.me && t.g.late?.seat === t.me ? t.g.late.cards : [];
+}
+
 /** Durak: Angriff, den die gewählte Karte schlagen würde. Bei mehreren der höchste, Trumpf zuerst. */
 function defendSlot(): number {
   const t = durakTable(), card = t?.player.hand.find(c => c.id === app.sel[0]);
@@ -230,6 +236,9 @@ export function clickCard(id: number, zone: Zone, slot: number): void {
   const t = table();
   if (!t) return;
   const { g, me, player, myTurn } = t, src = source(g, me);
+
+  // Zwischenwerfen muss schnell gehen: ein Klick reicht
+  if (lateCards().includes(id)) { app.sel = app.sel.filter(x => x !== id); send({ type: 'play', cards: [id] }); return; }
 
   if (zone === 'hidden') {
     if (myTurn && src === 'hidden' && !mustTake(g, me)) send({ type: 'flip', slot }); else play('ungueltig');

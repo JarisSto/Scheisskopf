@@ -2,7 +2,7 @@
  * Spielt Bot-Partien mit der TypeScript-Logik und schreibt sie als Vorlage für die Go-Tests.
  * So bleiben beide Regelwerke gleich. Nach Regeländerungen: bun run traces
  */
-import { botStart, botSwap, botTurn } from '../src/shared/bot.ts';
+import { botLate, botStart, botSwap, botTurn } from '../src/shared/bot.ts';
 import { durakBot } from '../src/shared/durak/bot.ts';
 import { applyDurak, createDurak, finishBout } from '../src/shared/durak/game.ts';
 import { actors } from '../src/shared/durak/rules.ts';
@@ -20,7 +20,10 @@ for (let n = 2; n <= 8; n++) for (let i = 0; i < 4; i++) {
   for (let s = 0; s < n; s++) { const a = botSwap(g, s); if (a) act(s, a); }
   const starts = startRanks(g), first = [...Array(n).keys()].find(s => botStart(g, s, starts))!;
   act(first, botStart(g, first, starts)!);
-  while (g.phase === 'play') act(g.cur, botTurn(g, g.cur, rng));
+  while (g.phase === 'play') {
+    const late = g.late && botLate(g, g.late.seat);
+    if (late) act(g.late!.seat, late); else act(g.cur, botTurn(g, g.cur, rng));
+  }
   games.push({ start, steps, end: g });
 }
 await Bun.write('server/game/testdata/traces.json', JSON.stringify(games));

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { botStart, botSwap, botTurn } from '../src/shared/bot.ts';
+import { botLate, botStart, botSwap, botTurn } from '../src/shared/bot.ts';
 import { applyAction, createGame } from '../src/shared/game.ts';
 import type { ServerMessage, TableView } from '../src/shared/protocol.ts';
 import { startRanks } from '../src/shared/rules.ts';
@@ -15,7 +15,8 @@ test('1.400 Bot-Partien enden, ohne Karten zu verlieren', () => {
     applyAction(g, first, botStart(g, first, starts)!);
     for (let t = 0; g.phase === 'play'; t++) {
       if (t > 3000) throw new Error(`Endlos: ${n} Spieler, Partie ${i}`);
-      applyAction(g, g.cur, botTurn(maskState(g, g.cur), g.cur, rng));
+      const seat = g.late?.seat ?? -1, late = seat >= 0 && rng() < 0.7 ? botLate(maskState(g, seat), seat) : null;
+      if (late) applyAction(g, seat, late); else applyAction(g, g.cur, botTurn(maskState(g, g.cur), g.cur, rng));
       if (new Set(allCards(g).map(c => c.id)).size !== 55 * decks) throw new Error('Karten verloren');
     }
     expect(new Set(g.ranking).size).toBe(n);
@@ -37,6 +38,7 @@ function remote(session: Session, seat: number, done: () => void) {
     // Nichts Verdecktes darf in der Sicht auftauchen
     const secret = [...g.draw, ...g.players.flatMap((p, i) => [...(i === seat ? [] : p.hand), ...p.hidden])];
     if (secret.some(c => c && c.r !== 0)) throw new Error('Sicht verrät verdeckte Karten');
+    if (g.late && g.late.seat !== seat) throw new Error('Sicht verrät, wer zwischenwerfen kann');
     if (view.reveal) return;
     if (m.event?.type === 'deal' && seat === 0) { const a = botStart(g, seat, view.startRanks); if (a) queueMicrotask(() => session.act(seat, a)); }
     if (g.phase === 'play' && g.cur === seat && m.event?.type !== 'swap') queueMicrotask(() => session.act(seat, botTurn(g, seat, rng)));

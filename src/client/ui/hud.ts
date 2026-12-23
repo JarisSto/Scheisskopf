@@ -2,7 +2,7 @@ import { JOKER } from '../../shared/cards.ts';
 import { canCombine, canSwap, effective, mustTake, source } from '../../shared/rules.ts';
 import type { TableView } from '../../shared/protocol.ts';
 import { app, calm, type Table } from '../app.ts';
-import { canLaySelection, laySelection, leave, openOverlay, send } from '../controller.ts';
+import { canLaySelection, lateCards, laySelection, leave, openOverlay, send } from '../controller.ts';
 import { online } from '../net/online.ts';
 import { rankName, SPECIALS } from '../render/cardFaces.ts';
 import { fit, text, textW } from '../render/font.ts';
@@ -92,6 +92,7 @@ export interface Message { s: string; col: string }
 function message({ g, me, player, myTurn }: Table, hover: Hover | null): Message | null {
   const hint = (s: string, col: string = C.amber) => ({ s, col });
   if (player.done) return hint(`Fertig auf Platz ${g.ranking.indexOf(me) + 1}, die anderen spielen weiter`, C.leaf);
+  if (lateCards().length) return hint(`Nochmal ${rankName(g.pile.at(-1)!.r)} gezogen! Schnell anklicken`);
   if (hover && hover.zone !== 'hidden' && SPECIALS[hover.r]) return hint(SPECIALS[hover.r]!.tip, C.cream);
   if (g.phase === 'start') {
     if (!canSwap(g, me)) return hint('Schnell, leg eine Startkarte!');

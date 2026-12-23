@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { JOKER } from '../src/shared/cards.ts';
 import { applyAction, createGame, RuleError } from '../src/shared/game.ts';
 import { canLay, canPlay, decksFor, mustTake, startRanks } from '../src/shared/rules.ts';
+import { maskState } from '../src/shared/view.ts';
 import { allCards, handIds, seeded, table } from './helpers.ts';
 
 const playable = (pile: number[]) => {
@@ -32,6 +33,41 @@ describe('Stapel abräumen', () => {
   test('nie mehr als 4 gleiche', () => { const g = table({ pile: [9, 9], hands: [[9, 9, 9], [5]] }); expect(canLay(g, 0, handIds(g, 0, 9), [])).toBe(false); });
   test('andere Karte dazwischen: keine Bombe', () => { const g = table({ pile: [9, 9, 3], hands: [[9, 9, 4], [5]] }); expect(play(g, 0, 9)).toMatchObject({ bomb: false }); });
   test('10 räumt ab, nochmal dran', () => { const g = table({ pile: [13], hands: [[10, 4], [5]] }); expect(play(g, 0, 10)).toMatchObject({ burn: true }); expect(g.cur).toBe(0); });
+});
+
+describe('Zwischenwerfen', () => {
+  // Der Nachziehstapel wird von hinten gezogen
+  const start = (pile: number[], hand: number[], draw: number[], players = 3) => table({ pile, hands: [hand, ...Array(players - 1).fill([14, 14, 14, 14, 14])], draw });
+  test('gleiche Karte gezogen: der Nächste ist dran, dazwischen geht sie noch', () => {
+    const g = start([5], [9, 4, 4, 4, 4], [6, 9]);
+    play(g, 0, 9);
+    expect(g.cur).toBe(1);
+    expect(play(g, 0, 9)).toMatchObject({ late: true, count: 1 });
+    expect([g.pile.map(c => c.r), g.cur, g.late]).toEqual([[5, 9, 9], 1, null]);
+    expect(g.players[0]!.hand).toHaveLength(5);
+  });
+  test('wieder die gleiche gezogen: nochmal', () => { const g = start([], [9, 4, 4, 4, 4], [6, 9, 9]); play(g, 0, 9); play(g, 0, 9); play(g, 0, 9); expect(g.pile).toHaveLength(3); });
+  test('zwei gezogen: auch einzeln', () => { const g = start([], [9, 9, 4, 4, 4], [6, 6, 9, 9]); play(g, 0, 9); play(g, 0, 9, 1); expect(play(g, 0, 9, 1)).toMatchObject({ bomb: true }); });
+  test('zu spät, sobald der Nächste gelegt oder aufgenommen hat', () => {
+    const a = start([], [9, 4, 4, 4, 4], [6, 9]); play(a, 0, 9); play(a, 1, 14, 1); expect(() => play(a, 0, 9)).toThrow(RuleError);
+    const b = start([], [JOKER, 4, 4, 4, 4], [6, JOKER]); play(b, 0, JOKER); applyAction(b, 1, { type: 'take' }); expect(() => play(b, 0, JOKER)).toThrow(RuleError);
+  });
+  test('nur die gezogene Karte, keine zurückgehaltene und keine andere', () => {
+    const g = start([], [9, 9, 4, 4, 4], [9]), [first, kept] = handIds(g, 0, 9) as [number, number];
+    applyAction(g, 0, { type: 'play', cards: [first] });
+    expect(() => applyAction(g, 0, { type: 'play', cards: [kept] })).toThrow(RuleError);
+    expect(() => play(g, 0, 4, 1)).toThrow(RuleError);
+    expect(() => applyAction(g, 1, { type: 'play', cards: g.late!.cards })).toThrow(RuleError);
+  });
+  test('Bombe: Stapel weg und selbst dran', () => { const g = start([9, 9], [9, 4, 4, 4, 4], [9]); play(g, 0, 9); expect(play(g, 0, 9)).toMatchObject({ bomb: true, late: true }); expect([g.cur, g.pile.length, g.late]).toEqual([0, 0, null]); });
+  test('8: noch einer setzt aus, höchstens jeder einmal', () => {
+    const g = start([], [8, 4, 4, 4, 4], [8, 8], 4);
+    play(g, 0, 8); expect(g.cur).toBe(2);
+    expect(play(g, 0, 8)).toMatchObject({ skipped: [2] }); expect(g.cur).toBe(3);
+    expect(play(g, 0, 8)).toMatchObject({ skipped: [3] }); expect(g.cur).toBe(0);
+  });
+  test('Joker auf den eigenen Joker', () => { const g = start([5], [JOKER, 4, 4, 4, 4], [JOKER]); play(g, 0, JOKER); play(g, 0, JOKER); expect([g.pile.length, g.cur]).toEqual([3, 1]); });
+  test('nur der Spieler selbst sieht die Gelegenheit', () => { const g = start([], [9, 4, 4, 4, 4], [9]); play(g, 0, 9); expect(maskState(g, 0).late).toEqual(g.late); expect(maskState(g, 1).late).toBeNull(); });
 });
 
 describe('Aufnehmen', () => {

@@ -84,7 +84,9 @@ export function canLay(g: GameState, seat: number, ids: readonly number[], start
   if (cards.some(c => c.r !== r) || cards.length > maxCount(g.pile, r)) return false;
   const fromHand = cards.filter(c => p.hand.includes(c)).length;
   if (g.phase === 'start') return fromHand === cards.length && starts.includes(r);
-  if (g.phase !== 'play' || seat !== g.cur || !canPlay(g.pile, r)) return false;
+  // Zwischenwerfen ergänzt den eigenen Zug, deshalb geht auch ein Joker auf den eigenen Joker
+  if (g.phase === 'play' && seat !== g.cur) return g.late?.seat === seat && ids.every(id => g.late!.cards.includes(id));
+  if (g.phase !== 'play' || !canPlay(g.pile, r)) return false;
   if (p.hand.length && fromHand < cards.length) return canCombine(g, seat) && fromHand === p.hand.length;
   return true;
 }

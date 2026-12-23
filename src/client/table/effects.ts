@@ -125,6 +125,7 @@ export function playEvent(e: Exclude<TableEvent, DurakEvent>, view: TableView): 
     case 'play': {
       if (!revealed) layCards(e.count);
       revealed = false;
+      if (e.late) shout(e.seat === view.me ? 'Du wirfst dazwischen!' : `${nameOf(view, e.seat)} wirft dazwischen!`, C.amber);
       const special = e.bomb ? 'bombe' : SPECIAL_SOUND[e.r];
       // Eine 8 ohne Aussetzer (letzte Karte der Partie) wird nicht angesagt
       if (special && (special !== 'acht-aussetzen' || e.skipped.length)) announce(special, assignVoices(view.seats)[e.seat]!);

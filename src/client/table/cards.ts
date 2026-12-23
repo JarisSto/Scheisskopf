@@ -2,7 +2,7 @@
 import { type Card, SPECIAL } from '../../shared/cards.ts';
 import { canCombine, canPlay, canSwap, source } from '../../shared/rules.ts';
 import { app, calm, table } from '../app.ts';
-import type { Zone } from '../controller.ts';
+import { lateCards, type Zone } from '../controller.ts';
 import { type Target, THICK } from '../render/cardView.ts';
 import { size, SLANT } from '../render/stage.ts';
 import { mouse } from '../render/widgets.ts';
@@ -109,6 +109,7 @@ export function updateTargets(hover: Hover | null): void {
     if (!mine) { hand.forEach((c, i) => setTarget(c.id, { x: opp.x - 22, y: opp.y + 14, s: 0.5, ry: BACKSIDE, o: 290 + (i % 5), hideRest: true })); return; }
 
     hand.sort((a, b) => sortKey(a.r) - sortKey(b.r) || a.s - b.s);
-    fanHand(hand, hover, c => active && !canPlay(g.pile, c.r));
+    const late = lateCards();
+    fanHand(hand, hover, c => (late.length ? !late.includes(c.id) : active && !canPlay(g.pile, c.r)));
   });
 }

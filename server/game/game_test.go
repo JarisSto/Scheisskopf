@@ -102,7 +102,17 @@ func TestBotGamesFinish(t *testing.T) {
 				if g.Turns > 3000 {
 					t.Fatalf("Endlos: %d Spieler, Partie %d", n, i)
 				}
-				do(g.Cur, BotTurn(g.Masked(g.Cur), g.Cur, rng))
+				late := false
+				if g.Late != nil && rng.Float64() < 0.7 {
+					seat := g.Late.Seat
+					var a Action
+					if a, late = BotLate(g.Masked(seat), seat); late {
+						do(seat, a)
+					}
+				}
+				if !late {
+					do(g.Cur, BotTurn(g.Masked(g.Cur), g.Cur, rng))
+				}
 				if len(allCards(g)) != 55*decks {
 					t.Fatal("Karten verloren")
 				}

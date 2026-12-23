@@ -7,6 +7,7 @@ export const mask = (c: Card): Card => ({ id: c.id, r: HIDDEN, s: 0 });
 export function maskState(g: GameState, viewer: number): GameState {
   return {
     ...g,
+    late: g.late?.seat === viewer ? g.late : null,
     draw: g.draw.map(mask),
     pile: [...g.pile],
     out: [...g.out],

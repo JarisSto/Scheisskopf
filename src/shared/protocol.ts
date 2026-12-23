@@ -39,7 +39,7 @@ export type Action = GameAction | DurakAction | { type: 'vote'; decks: 1 | 2 };
 export type GameEvent =
   | { type: 'swap'; seat: number }
   | { type: 'take'; seat: number; count: number }
-  | { type: 'play'; seat: number; r: number; count: number; bomb: boolean; burn: boolean; skipped: number[]; done: boolean };
+  | { type: 'play'; seat: number; r: number; count: number; bomb: boolean; burn: boolean; skipped: number[]; done: boolean; /** Zwischengeworfen, ohne dran zu sein */ late: boolean };
 
 export type DurakEvent =
   | { type: 'attack'; seat: number; count: number; first: boolean; done: boolean }

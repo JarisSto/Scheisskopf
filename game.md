@@ -53,12 +53,21 @@ Danach geht es reihum im Kreis weiter.
 
 ## 5. Spielzug
 
-Man darf immer nur spielen, wenn man selbst dran ist. Einzige Ausnahme ist das schnelle Anfangen.
+Man darf immer nur spielen, wenn man selbst dran ist. Ausnahmen sind das schnelle Anfangen und das Zwischenwerfen.
 
 1. **Spielen:** Karten eines einzigen Wertes legen, davon beliebig viele (z. B. 1, 2 oder 3 Neunen), aber nie mehr, als für eine Bombe nötig sind (Abschnitt 7).
 2. **Wirkung auswerten:** Bombe, 10, 8, Joker usw.
 3. **Nachziehen:** auf 5 Handkarten auffüllen, solange der Nachziehstapel reicht. Wer 5 oder mehr Karten hat, zieht nicht.
 4. **Zugende:** Mit dem Nachziehen endet der Zug. Ist der Nachziehstapel leer, endet er direkt nach dem Spielen.
+
+### Zwischenwerfen
+
+Zieht man beim Nachziehen eine Karte mit demselben Wert, den man gerade gelegt hat, darf man sie noch dazulegen. Der nächste Spieler ist trotzdem sofort dran: Sobald er gelegt, aufgedeckt oder aufgenommen hat, ist es zu spät.
+
+- Erlaubt sind nur die gerade gezogenen Karten, keine zurückgehaltenen.
+- Danach zieht man wieder nach. Ist es noch einmal derselbe Wert, geht es weiter.
+- Die Karten zählen, als hätte man sie gleich mitgelegt: Jede weitere 8 lässt noch einen Spieler aussetzen (jeden höchstens einmal), und auch ein Joker geht auf den eigenen Joker.
+- Wird es eine Bombe, kommt der Stapel weg, und man bekommt Ausspiel statt des nächsten Spielers.
 
 ### Was darf gelegt werden?
 
@@ -116,7 +125,7 @@ Liegen **4 Karten mit gleichem Wert direkt übereinander** auf dem Spielstapel, 
 - Der Spielstapel kommt aus dem Spiel.
 - Wer die letzte der 4 Karten gelegt hat, bekommt Ausspiel.
 - Folgerung: Die Bombe geht vor der Kartenwirkung. Bei vier 8en setzt also niemand aus.
-- Auch eine Bombe darf man nur vervollständigen, wenn man dran ist.
+- Auch eine Bombe darf man nur vervollständigen, wenn man dran ist oder zwischenwerfen darf.
 - Eine Bombe besteht immer aus genau 4 Karten, auch bei zwei Decks. Mehr darf man nicht legen: Liegen schon zwei Neunen oben, darf man höchstens zwei weitere legen.
 
 ## 8. Endphase (Nachziehstapel leer)
@@ -135,6 +144,7 @@ Wer in der Endphase Karten aufnimmt, muss erst alle Handkarten wieder loswerden.
 - **Pro Spieler:** Handkarten, offene Karten, verdeckte Karten, schon getauscht?, schon gespielt?, fertig?
 - **Tisch:** Nachziehstapel, Spielstapel in Reihenfolge, aus dem Spiel genommene Karten
 - **Ablauf:** Spieler am Zug, Phase (Austeilen, Tauschen/Start, Spiel, Ende)
+- **Zwischenwerfen:** wer darf und mit welchen Karten (sieht nur er selbst)
 - **Wirksame Karte:** oberste Karte des Spielstapels, die keine 3 ist. Gibt es keine, gilt der Stapel als leer.
 
 **Reihenfolge der Auswertung nach dem Legen:** Bombe → 10 → nachziehen → auf Sieg prüfen → nächsten Spieler bestimmen (8 beachten; bei Bombe oder 10 derselbe Spieler).
