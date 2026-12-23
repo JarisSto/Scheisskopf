@@ -1,15 +1,17 @@
 import { effective } from '../shared/rules.ts';
-import { app, durakTable, table } from './app.ts';
+import { app, arschlochTable, durakTable, table } from './app.ts';
 import { initOnline } from './controller.ts';
 import { initInput } from './input.ts';
 import { updateBackdrop } from './render/backdrop.ts';
 import { canvas, render, size, ui } from './render/stage.ts';
 import { online } from './net/online.ts';
 import { clearButtons, hoveredButton, syncFields } from './render/widgets.ts';
+import { hoveredArschlochCard, updateArschlochTargets } from './table/arschlochCards.ts';
 import { hoveredCard, joltPile, updateTargets } from './table/cards.ts';
 import { hoveredDurakCard, updateDurakTargets } from './table/durakCards.ts';
 import { drawEffects, resetEffects, shakeAmount } from './table/effects.ts';
 import { layout, updateLayout } from './table/layout.ts';
+import { drawArschlochHud } from './ui/arschlochHud.ts';
 import { drawDurakHud } from './ui/durakHud.ts';
 import { drawEnd } from './ui/end.ts';
 import { drawHud } from './ui/hud.ts';
@@ -36,7 +38,7 @@ function frame(time: number): void {
   ui.clearRect(0, 0, size.W, size.H);
   clearButtons();
 
-  const view = app.view, t = table(), d = durakTable();
+  const view = app.view, t = table(), d = durakTable(), a = arschlochTable();
   let hover = null;
   if (t) {
     updateLayout(t.g.players.length);
@@ -46,11 +48,17 @@ function frame(time: number): void {
     joltPile();
     drawHud(t, hover);
   } else if (d) {
-    updateLayout(d.g.players.length, true);
+    updateLayout(d.g.players.length, 'durak');
     hover = hoveredDurakCard();
     updateDurakTargets(hover);
     moveCards(dt, missed);
     drawDurakHud(d);
+  } else if (a) {
+    updateLayout(a.g.players.length, 'arschloch');
+    hover = hoveredArschlochCard();
+    updateArschlochTargets(hover);
+    moveCards(dt, missed);
+    drawArschlochHud(a);
   }
   updateShowcase(!view && app.screen === 'menu' && !online.room, dt);
   if (view?.status !== 'end') drawEffects(dt);
@@ -68,7 +76,7 @@ function frame(time: number): void {
   if (links.hidden !== covered) links.hidden = covered;
 
   canvas.style.cursor = hoveredButton()?.on || hover ? 'pointer' : 'default';
-  updateBackdrop({ dt, rank: t ? effective(t.g.pile) : 0, myTurn: !!(t ?? d)?.myTurn, pile: t ?? d ? layout.pile : null, ring: !!t, rail: layout.rail });
+  updateBackdrop({ dt, rank: t ? effective(t.g.pile) : 0, myTurn: !!(t ?? d ?? a)?.myTurn, pile: t ?? d ?? a ? layout.pile : null, ring: !!t, rail: layout.rail });
   render(shakeAmount());
 }
 
@@ -78,4 +86,4 @@ initOnline();
 requestAnimationFrame(frame);
 
 // Zugriff aus der Browserkonsole beim Entwickeln
-if (process.env.NODE_ENV !== 'production') Object.assign(window, { SK: { app, size, layout, table, durakTable } });
+if (process.env.NODE_ENV !== 'production') Object.assign(window, { SK: { app, size, layout, table, durakTable, arschlochTable } });

@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"scheisskopf/arschloch"
 	"scheisskopf/durak"
 	"scheisskopf/game"
 )
@@ -24,28 +25,31 @@ type reveal struct {
 
 // view ist der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0.
 type view struct {
-	Mode       string       `json:"mode"`
-	Me         int          `json:"me"`
-	Seats      []Seat       `json:"seats"`
-	Status     string       `json:"status"`
-	Votes      []*int       `json:"votes"`
-	Game       *game.State  `json:"game"`
-	Durak      *durak.State `json:"durak"`
-	StartRanks []int        `json:"startRanks"`
-	Reveal     *reveal      `json:"reveal"`
+	Mode       string           `json:"mode"`
+	Me         int              `json:"me"`
+	Seats      []Seat           `json:"seats"`
+	Status     string           `json:"status"`
+	Votes      []*int           `json:"votes"`
+	Game       *game.State      `json:"game"`
+	Durak      *durak.State     `json:"durak"`
+	Arschloch  *arschloch.State `json:"arschloch"`
+	StartRanks []int            `json:"startRanks"`
+	Reveal     *reveal          `json:"reveal"`
 }
 
 // table ist eine laufende Partie: besitzt den Spielstand, steuert Bots und Tempo.
 // Gegenstück zu src/shared/session.ts. Alle Aufrufe laufen unter der Sperre des Hubs.
 type table struct {
-	mode   string
-	seats  []Seat
-	status string // vote, game, end
-	votes  []*int
-	game   *game.State  // nur bei Scheißkopf
-	durak  *durak.State // nur bei Durak
-	reveal *reveal
-	rng    *rand.Rand
+	mode      string
+	seats     []Seat
+	status    string // vote, game, end
+	votes     []*int
+	game      *game.State      // nur bei Scheißkopf
+	durak     *durak.State     // nur bei Durak
+	arschloch *arschloch.State // nur bei Arschloch
+	prev      []int            // Arschloch: Rangfolge der letzten Runde, leer = erste Runde
+	reveal    *reveal
+	rng       *rand.Rand
 	// after führt fn später unter der Sperre aus, solange der Tisch besteht
 	after func(d time.Duration, fn func())
 	// emit schickt jedem Platz seine Sicht
@@ -59,8 +63,12 @@ func ms(n float64) time.Duration { return time.Duration(n * float64(time.Millise
 func (t *table) between(a, b float64) time.Duration { return ms(a + t.rng.Float64()*(b-a)) }
 
 func (t *table) start() {
-	if t.mode == modeDurak {
+	switch t.mode {
+	case modeDurak:
 		t.dealDurak()
+		return
+	case modeArschloch:
+		t.dealArschloch()
 		return
 	}
 	t.votes = make([]*int, len(t.seats))
@@ -151,8 +159,11 @@ func (t *table) botsStart() {
 
 // act prüft eine Aktion und führt sie aus. Unerlaubtes ändert nichts.
 func (t *table) act(seat int, a game.Action) error {
-	if t.mode == modeDurak {
+	switch t.mode {
+	case modeDurak:
 		return t.actDurak(seat, a)
+	case modeArschloch:
+		return t.actArschloch(seat, a)
 	}
 	if a.Type == "vote" {
 		return t.vote(seat, a.Decks)
@@ -232,8 +243,12 @@ func (t *table) setBot(seat int, on bool) {
 	if !on {
 		return
 	}
-	if t.mode == modeDurak {
+	switch t.mode {
+	case modeDurak:
 		t.nextDurak(0)
+		return
+	case modeArschloch:
+		t.nextArschloch(0)
 		return
 	}
 	if t.status == "vote" && t.votes[seat] == nil {
@@ -254,8 +269,11 @@ func (t *table) pace() float64 {
 }
 
 func (t *table) done(seat int) bool {
-	if t.mode == modeDurak {
+	switch t.mode {
+	case modeDurak:
 		return t.durak.Players[seat].Done
+	case modeArschloch:
+		return t.arschloch.Players[seat].Done
 	}
 	return t.game.Players[seat].Done
 }
@@ -264,6 +282,9 @@ func (t *table) viewFor(seat int) view {
 	v := view{Mode: t.mode, Me: seat, Seats: t.seats, Status: t.status, Votes: t.votes, StartRanks: []int{}, Reveal: t.reveal}
 	if t.durak != nil {
 		v.Durak = t.durak.Masked(seat)
+	}
+	if t.arschloch != nil {
+		v.Arschloch = t.arschloch.Masked(seat)
 	}
 	if t.game != nil {
 		v.Game = t.game.Masked(seat)

@@ -1,3 +1,5 @@
+import { arschlochActors } from '../shared/arschloch/rules.ts';
+import type { ArschlochPlayer, ArschlochState } from '../shared/arschloch/state.ts';
 import { actors } from '../shared/durak/rules.ts';
 import type { DurakPlayer, DurakState } from '../shared/durak/state.ts';
 import type { Mode, TableView } from '../shared/protocol.ts';
@@ -45,6 +47,18 @@ export function durakTable(): DurakTable | null {
   if (!view || !g) return null;
   return { view, g, me: view.me, player: g.players[view.me]!, myTurn: actors(g).includes(view.me) };
 }
+
+export interface ArschlochTable { view: TableView; g: ArschlochState; me: number; player: ArschlochPlayer; /** Das Spiel wartet (auch) auf mich */ myTurn: boolean }
+
+/** Die laufende Runde Arschloch aus eigener Sicht, oder null */
+export function arschlochTable(): ArschlochTable | null {
+  const view = app.view, g = view?.arschloch;
+  if (!view || !g) return null;
+  return { view, g, me: view.me, player: g.players[view.me]!, myTurn: arschlochActors(g).includes(view.me) };
+}
+
+/** Rangfolge und Verlierer, egal welches Spiel */
+export const resultOf = (view: TableView): Pick<GameState, 'ranking' | 'loser'> => (view.durak ?? view.arschloch ?? view.game)!;
 
 /** Name im Satzanfang: "Du" für den eigenen Platz */
 export const nameOf = (view: TableView, seat: number) => (seat === view.me ? 'Du' : view.seats[seat]!.name);

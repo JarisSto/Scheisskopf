@@ -1,3 +1,4 @@
+import type { Mode } from '../../shared/protocol.ts';
 import { size } from '../render/stage.ts';
 
 /** Feste Punkte des Tisches in Spielpixeln */
@@ -17,18 +18,24 @@ export const layout = {
 /** Der eigene Platz ist immer 0, die anderen folgen in Zugreihenfolge */
 export const relativeSeat = (seat: number, me: number, n: number) => (seat - me + n) % n;
 
-export function updateLayout(players: number, durak = false): void {
+export function updateLayout(players: number, mode: Mode = 'scheisskopf'): void {
   const { W, H, tall, tap } = size, n = players - 1;
   const per = Math.min(n, Math.floor(W / 84)), rows = Math.ceil(n / per);
-  const oppH = durak ? 50 : 72; // bei Durak liegen keine Karten vor den Gegnern
+  const flat = mode !== 'scheisskopf', oppH = flat ? 50 : 72; // nur bei Scheißkopf liegen Karten vor den Gegnern
   layout.opp = [{ x: 0, y: 0 }];
   for (let i = 0; i < n; i++) {
     const row = Math.floor(i / per), inRow = row < rows - 1 ? per : n - per * (rows - 1), step = Math.min(150, W / inRow);
     layout.opp.push({ x: Math.round(W / 2 + ((i % per) - (inRow - 1) / 2) * step), y: 6 + row * oppH });
   }
-  if (durak) {
+  if (flat) {
     layout.hand = { l: 8, r: tall ? W - 8 : W - 94, y: H - 38 };
     layout.rail = H - 80; layout.msgY = H - (tall ? 94 : 96); layout.buttonY = tall ? H - 102 - tap : H - 34;
+    if (mode === 'arschloch') {
+      // Kein Nachziehstapel: Der Stich liegt in der Mitte, ausgeteilt wird von dort
+      layout.pile = { x: Math.round(W / 2), y: Math.round((6 + rows * oppH + (tall ? layout.buttonY - 2 : layout.msgY)) / 2) };
+      layout.draw = { ...layout.pile, s: 1 };
+      return;
+    }
     const s = tall ? 0.5 : 1, room = tall ? 56 : 98, cols = tall ? 3 : 6, step = Math.min(72, Math.floor((W - room - 4) / cols)), half = (step * cols) / 2;
     const x = Math.max(Math.round(W / 2), room + half), y = Math.round((6 + rows * oppH + (tall ? layout.buttonY - 2 : layout.msgY)) / 2);
     layout.pairs = { step, cols }; layout.pile = { x, y }; layout.draw = { x: x - half - (tall ? 32 : 58), y, s };

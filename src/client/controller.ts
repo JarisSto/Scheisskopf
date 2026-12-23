@@ -1,14 +1,16 @@
 /** Verbindet Eingaben, Tisch und Darstellung. */
+import { canFollow, canGive, canPlayCards, openSwap } from '../shared/arschloch/rules.ts';
 import { beats, canAttack, canDefend, canTransfer, openPairs } from '../shared/durak/rules.ts';
-import type { Action, DurakEvent, ServerMessage, TableEvent } from '../shared/protocol.ts';
+import type { Action, ArschlochEvent, DurakEvent, ServerMessage, TableEvent } from '../shared/protocol.ts';
 import { canCombine, canLay, canSwap, mustTake, source } from '../shared/rules.ts';
-import { app, durakTable, type Overlay, table } from './app.ts';
+import { app, arschlochTable, durakTable, type Overlay, table } from './app.ts';
 import { play, setAmbience, updateSound } from './audio.ts';
 import type { Connection } from './net/connection.ts';
 import { connectLocal } from './net/local.ts';
 import { leaveRoom, listen, online, request, resumeRoom } from './net/online.ts';
 import { CardView } from './render/cardView.ts';
 import { saveSetting, type Setting } from './settings.ts';
+import { announceTitle, playArschlochEvent } from './table/arschlochEffects.ts';
 import { playEvent, resetEffects } from './table/effects.ts';
 import { playDurakEvent } from './table/durakEffects.ts';
 import { layout, updateLayout } from './table/layout.ts';
@@ -34,8 +36,10 @@ export function initOnline(): void {
 }
 
 export function startLocalGame(): void {
+  // Nochmal am selben Tisch: Bei Arschloch entscheidet die letzte Runde über den Tausch
+  const prev = app.view?.status === 'end' ? app.view.arschloch?.ranking : undefined;
   closeTable();
-  app.conn = connectLocal(app.mode, app.opponents, app.games++ === 0);
+  app.conn = connectLocal(app.mode, app.opponents, app.games++ === 0, prev);
   app.conn.onMessage(receive);
 }
 
@@ -71,6 +75,7 @@ let finale = false;
 function receive(msg: ServerMessage): void {
   if (msg.type === 'error') { play('ungueltig'); return; }
   if (msg.view.mode === 'durak') { receiveDurak(msg); return; }
+  if (msg.view.mode === 'arschloch') { receiveArschloch(msg); return; }
   const old = table(), wasMyTurn = old?.myTurn ?? false, { event } = msg;
   app.view = msg.view;
   setAmbience(true);
@@ -80,7 +85,7 @@ function receive(msg: ServerMessage): void {
   learnCards();
   const t = table();
   if (t) app.sel = app.sel.filter(id => [...t.player.hand, ...t.player.open].some(c => c?.id === id));
-  if (msg.event) playEvent(msg.event as Exclude<TableEvent, DurakEvent>, msg.view);
+  if (msg.event) playEvent(msg.event as Exclude<TableEvent, DurakEvent | ArschlochEvent>, msg.view);
   if (!t) return;
   if (event?.type === 'play' && event.seat === t.me && old && t.g.draw.length < old.g.draw.length) play('nachziehen', 0.35);
   // Nur noch verdeckte Karten: einmal pro Partie ankündigen
@@ -94,7 +99,7 @@ function receiveDurak({ view, event, resync }: Extract<ServerMessage, { type: 'u
   app.view = view;
   setAmbience(true);
   const { g, player, me, myTurn } = durakTable()!;
-  updateLayout(g.players.length, true);
+  updateLayout(g.players.length, 'durak');
   if (event?.type === 'deal') {
     resetEffects(); clearCards();
     let i = 0;
@@ -110,6 +115,28 @@ function receiveDurak({ view, event, resync }: Extract<ServerMessage, { type: 'u
   else if (event) playDurakEvent(event as DurakEvent, view);
   const bout = event?.type === 'beaten' || event?.type === 'pickUp';
   if (bout && old && g.draw.length < old.g.draw.length && !(event.type === 'pickUp' && event.seat === me)) play('nachziehen', 0.35);
+  if (myTurn && !old?.myTurn && view.status === 'game') play('du-bist-dran', event?.type === 'deal' ? 1.6 : 0.4);
+}
+
+function receiveArschloch({ view, event, resync }: Extract<ServerMessage, { type: 'update' }>): void {
+  const old = arschlochTable();
+  app.view = view;
+  setAmbience(true);
+  const { g, player, myTurn } = arschlochTable()!;
+  updateLayout(g.players.length, 'arschloch');
+  if (event?.type === 'deal') {
+    resetEffects(); clearCards();
+    let i = 0;
+    for (let k = 0; k < Math.max(...g.players.map(p => p.hand.length)); k++) for (const p of g.players) if (p.hand[k]) addCard(p.hand[k].id, app.now + 0.2 + i++ * 0.035);
+    announceTitle(view);
+  } else if (resync || !app.cards.size) {
+    clearCards();
+    for (const c of [...g.trick, ...g.players.flatMap(p => p.hand)]) addCard(c.id, 0);
+  }
+  for (const c of [...player.hand, ...g.trick]) app.cards.get(c.id)?.learn(c, 'plain');
+  app.sel = app.sel.filter(id => player.hand.some(c => c.id === id));
+  if (event?.type === 'deal' || event?.type === 'end') playEvent(event, view);
+  else if (event) playArschlochEvent(event as ArschlochEvent, view);
   if (myTurn && !old?.myTurn && view.status === 'game') play('du-bist-dran', event?.type === 'deal' ? 1.6 : 0.4);
 }
 
@@ -227,12 +254,40 @@ function clickDurakCard(id: number, zone: Zone, slot: number): void {
   play('karte-waehlen');
 }
 
+/** Arschloch: Darf die Auswahl gerade gelegt oder beim Tausch abgegeben werden? */
+export function canArschlochMove(): boolean {
+  const t = arschlochTable();
+  return !!t && (openSwap(t.g, t.me) ? canGive : canPlayCards)(t.g, t.me, app.sel);
+}
+
+export function layArschloch(): void {
+  const t = arschlochTable();
+  if (!t || !canArschlochMove()) { if (app.sel.length) play('ungueltig'); return; }
+  const cards = app.sel;
+  app.sel = [];
+  send({ type: openSwap(t.g, t.me) ? 'give' : 'play', cards });
+}
+
+/** Arschloch: Handkarte auswählen. Beim Überbieten kommen gleich so viele gleiche mit, wie nötig sind. */
+function clickArschlochCard(id: number): void {
+  const { g, me, player: { hand } } = arschlochTable()!, swap = openSwap(g, me), r = hand.find(c => c.id === id)?.r;
+  if (r === undefined || (g.phase === 'swap' && !swap)) { play('ungueltig'); return; }
+  const same = hand.filter(c => c.r === r).map(c => c.id);
+  if (swap) app.sel = app.sel.includes(id) ? app.sel.filter(x => x !== id) : [...app.sel, id].slice(-swap.count);
+  else if (g.top) {
+    if (!canFollow(g, hand, r)) { play('ungueltig'); return; }
+    app.sel = app.sel.includes(id) ? [] : [id, ...same.filter(x => x !== id)].slice(0, g.top.count);
+  } else app.sel = app.sel.includes(id) ? app.sel.filter(x => x !== id) : [...app.sel.filter(x => same.includes(x)), id];
+  play('karte-waehlen');
+}
+
 /** 'attack': bei Durak eine ungeschlagene Karte auf dem Tisch */
 export type Zone = 'hand' | 'open' | 'hidden' | 'attack';
 
 /** Klick auf eine eigene Karte: auswählen, tauschen oder aufdecken */
 export function clickCard(id: number, zone: Zone, slot: number): void {
   if (app.view?.mode === 'durak') { clickDurakCard(id, zone, slot); return; }
+  if (app.view?.mode === 'arschloch') { clickArschlochCard(id); return; }
   const t = table();
   if (!t) return;
   const { g, me, player, myTurn } = t, src = source(g, me);

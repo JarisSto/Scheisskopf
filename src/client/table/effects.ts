@@ -1,7 +1,7 @@
 /** Reaktionen auf Ereignisse vom Tisch: Ton, Partikel, Einblendungen, Sprüche. */
 import { type Card, JOKER } from '../../shared/cards.ts';
-import type { DurakEvent, TableEvent, TableView } from '../../shared/protocol.ts';
-import { app, calm, nameOf } from '../app.ts';
+import type { ArschlochEvent, DurakEvent, TableEvent, TableView } from '../../shared/protocol.ts';
+import { app, calm, nameOf, resultOf } from '../app.ts';
 import { announce, play, type Special } from '../audio.ts';
 import { art, type ArtName } from '../render/art.ts';
 import { wave as startWave } from '../render/backdrop.ts';
@@ -98,7 +98,7 @@ export function celebrate(view: TableView, seat: number, first: boolean, over: b
   else { shout(`${nameOf(view, seat)} ist fertig`, C.leaf); say(view, seat, [first ? 'Gewonnen!' : 'Puh, raus!']); }
 }
 
-export function playEvent(e: Exclude<TableEvent, DurakEvent>, view: TableView): void {
+export function playEvent(e: Exclude<TableEvent, DurakEvent | ArschlochEvent>, view: TableView): void {
   const { x, y } = layout.pile;
 
   switch (e.type) {
@@ -112,7 +112,7 @@ export function playEvent(e: Exclude<TableEvent, DurakEvent>, view: TableView): 
     }
     case 'swap': if (e.seat === view.me) play('tauschen'); return;
     case 'end': {
-      const { loser, ranking } = (view.durak ?? view.game)!;
+      const { loser, ranking } = resultOf(view);
       banner = null;
       if (loser === view.me) { play('scheisskopf'); rain(45, [C.copper], 'head'); }
       else { play(ranking[0] === view.me && loser >= 0 ? 'gewonnen' : 'davongekommen'); rain(130, [C.amber, C.red, C.teal, C.leaf, C.cream, C.blue]); }

@@ -1,10 +1,11 @@
 import { app } from './app.ts';
 import { play, unlockAudio } from './audio.ts';
-import { changeSetting, clickCard, layDurak, laySelection, openOverlay } from './controller.ts';
+import { changeSetting, clickCard, layArschloch, layDurak, laySelection, openOverlay } from './controller.ts';
 import { canvas, size } from './render/stage.ts';
 import { hoveredButton, mainButton, mouse } from './render/widgets.ts';
 import { overDurakTable } from './ui/durakHud.ts';
 import { settings } from './settings.ts';
+import { hoveredArschlochCard } from './table/arschlochCards.ts';
 import { hoveredCard } from './table/cards.ts';
 import { hoveredDurakCard } from './table/durakCards.ts';
 import { layout } from './table/layout.ts';
@@ -21,12 +22,12 @@ export function initInput(): void {
     track(e); unlockAudio();
     const b = hoveredButton();
     if (b) { if (b.on) { play('karte-waehlen'); b.fn(); } else play('ungueltig'); return; }
-    const card = hoveredCard() ?? hoveredDurakCard();
+    const card = hoveredCard() ?? hoveredDurakCard() ?? hoveredArschlochCard();
     if (card) { clickCard(card.id, card.zone, card.slot); return; }
     if (app.view?.status !== 'game' || app.overlay) return;
     const { x, y } = layout.pile;
     if (app.view.mode === 'durak') { if (overDurakTable(mouse.x, mouse.y)) layDurak(); }
-    else if ( Math.abs(mouse.x - x) < 60 && Math.abs(mouse.y - y) < 42) laySelection();
+    else if (Math.abs(mouse.x - x) < 60 && Math.abs(mouse.y - y) < 42) { if (app.view.mode === 'arschloch') layArschloch(); else laySelection(); }
   });
   window.addEventListener('keydown', e => {
     if (e.target instanceof HTMLInputElement) return;

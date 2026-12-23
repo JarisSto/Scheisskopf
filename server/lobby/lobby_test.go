@@ -12,6 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"scheisskopf/arschloch"
 	"scheisskopf/durak"
 	"scheisskopf/game"
 )
@@ -113,6 +114,22 @@ func (c *tester) noSecrets() {
 			for _, x := range p.Hand {
 				if (i == c.view.Me) != (x.R != 0) {
 					c.t.Error("Hand falsch verdeckt")
+				}
+			}
+		}
+	}
+	if d := c.view.Arschloch; d != nil {
+		for i, p := range d.Players {
+			for _, x := range p.Hand {
+				if (i == c.view.Me) != (x.R != 0) {
+					c.t.Error("Hand falsch verdeckt")
+				}
+			}
+		}
+		for _, s := range d.Swaps {
+			for _, x := range append(slices.Clone(s.Got), s.Given...) {
+				if (s.High == c.view.Me || s.Low == c.view.Me) != (x.R != 0) {
+					c.t.Error("Tausch falsch verdeckt")
 				}
 			}
 		}
@@ -290,6 +307,75 @@ func TestDurakBotTakesOver(t *testing.T) {
 	a.playDurak()
 	if !a.view.Seats[1].Bot {
 		t.Error("kein Bot übernommen")
+	}
+}
+
+func (c *tester) playArschloch() {
+	last := -1
+	for c.next() {
+		if c.view == nil || c.view.Arschloch == nil {
+			continue
+		}
+		if c.view.Status == "end" {
+			return
+		}
+		g, me := c.view.Arschloch, c.view.Me
+		if c.event == "deal" {
+			last = -1
+		}
+		if slices.Contains(g.Actors(), me) && g.Turns != last {
+			last = g.Turns
+			c.act(arschloch.Bot(g, me))
+		}
+	}
+	c.t.Error("Verbindung weg während der Partie")
+}
+
+func TestArschlochRounds(t *testing.T) {
+	_, url := setup(t)
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":2,"mode":"arschloch"}`)
+	a.until("abgelehnt", func() bool { return len(a.errs) == 1 })
+	a.send(`{"type":"host","max":2}`)
+	a.until("Raum", a.seats(1))
+	a.send(`{"type":"mode","mode":"arschloch"}`)
+	a.until("Arschloch", func() bool { return a.room.Mode == modeArschloch && a.room.Max == 3 })
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	a.send(`{"type":"start"}`)
+	a.wantErr(errFew3)
+	a.send(`{"type":"addBot"}`)
+	a.until("drei", a.seats(3))
+
+	round := func() []int {
+		a.view, b.view = nil, nil
+		a.send(`{"type":"start"}`)
+		done := make(chan bool)
+		go func() { b.playArschloch(); done <- true }()
+		a.playArschloch()
+		<-done
+		return a.view.Arschloch.Ranking
+	}
+	first := round()
+	if len(first) != 3 || len(a.view.Arschloch.Prev) != 0 {
+		t.Fatalf("erste Runde: %+v", a.view.Arschloch)
+	}
+	// Nochmal: Die Rangfolge gilt weiter, es wird getauscht
+	round()
+	if g := a.view.Arschloch; !slices.Equal(g.Prev, first) || len(g.Swaps) != 1 {
+		t.Fatalf("zweite Runde ohne Tausch: %+v", g)
+	}
+	// Ein neuer Spieler am Tisch: wieder ohne Tausch
+	a.send(`{"type":"lobby"}`)
+	a.until("Lobby", func() bool { return a.room.Status == "lobby" })
+	a.send(`{"type":"remove","seat":2}`)
+	a.until("zwei", a.seats(2))
+	a.send(`{"type":"addBot"}`)
+	a.until("wieder drei", a.seats(3))
+	round()
+	if g := a.view.Arschloch; len(g.Prev) != 0 {
+		t.Fatalf("Tausch trotz neuem Spieler: %+v", g)
 	}
 }
 

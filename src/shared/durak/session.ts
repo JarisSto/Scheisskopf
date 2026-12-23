@@ -21,7 +21,7 @@ export class DurakSession extends BaseSession {
   viewFor(seat: number): TableView {
     return {
       mode: 'durak', me: seat, seats: this.seats, status: this.status, votes: [], startRanks: [], reveal: null,
-      game: null, durak: this.game && maskDurak(this.game, seat),
+      game: null, durak: this.game && maskDurak(this.game, seat), arschloch: null,
     };
   }
 

@@ -1,5 +1,7 @@
+import { titleOf } from '../../shared/arschloch/rules.ts';
+import { MODE_NAME } from '../../shared/modes.ts';
 import type { TableView } from '../../shared/protocol.ts';
-import { nameOf } from '../app.ts';
+import { nameOf, resultOf } from '../app.ts';
 import { leave, startLocalGame } from '../controller.ts';
 import { isHost, online, request } from '../net/online.ts';
 import { art } from '../render/art.ts';
@@ -9,14 +11,15 @@ import { size, ui } from '../render/stage.ts';
 import { button, panel } from '../render/widgets.ts';
 
 export function drawEnd(view: TableView): void {
-  const { me } = view, g = (view.durak ?? view.game)!, title = view.durak ? 'Durak' : 'Scheißkopf', draw = g.loser < 0;
+  const { me } = view, g = resultOf(view), title = MODE_NAME[view.mode], draw = g.loser < 0, n = g.ranking.length;
   const { W } = size, bh = size.big ? size.tap : 18, h = 56 + bh + g.ranking.length * 15, { x, y } = panel(Math.min(size.big ? 274 : 250, W - 8), h), lost = g.loser === me;
-  text(ui, lost ? `Du ${title}!` : draw ? 'Unentschieden' : g.ranking[0] === me ? 'Gewonnen!' : 'Davongekommen', W / 2, y + 12, { k: 2, a: 0.5, col: lost ? C.red : C.amber });
+  text(ui, lost ? `Du ${title}!` : view.arschloch ? `${titleOf(g.ranking.indexOf(me), n)}!` : draw ? 'Unentschieden' : g.ranking[0] === me ? 'Gewonnen!' : 'Davongekommen', W / 2, y + 12, { k: 2, a: 0.5, col: lost ? C.red : C.amber });
   g.ranking.forEach((seat, i) => {
     const yy = y + 38 + i * 15;
     text(ui, `${i + 1}.`, x + 50, yy, { a: 1, col: C.sand });
     text(ui, nameOf(view, seat), x + 58, yy, { col: seat === me ? C.amber : C.cream });
     if (seat === g.loser) { art(ui, 'head', x + 128, yy - 4, 1, C.copper, C.amber); text(ui, title, x + 148, yy, { col: C.skin }); }
+    else if (view.arschloch) text(ui, titleOf(i, n), x + 148, yy, { col: i ? C.sand : C.amber });
   });
   const by = y + h - bh - 9;
   if (!online.room) {
