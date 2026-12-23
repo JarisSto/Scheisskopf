@@ -192,18 +192,34 @@ func (t *table) commit(seat int, a game.Action) {
 	}
 }
 
-// botTurn plant den Zug, falls ein Bot dran ist.
+// botTurn plant den Zug, falls ein Bot dran ist, und das Zwischenwerfen der Bots.
+// Wer schneller ist, macht den anderen Plan hinfällig.
 func (t *table) botTurn() {
 	g := t.game
-	if g.Phase != game.Play || !t.seats[g.Cur].Bot {
+	if g.Phase != game.Play {
 		return
 	}
-	turn := g.Turns
-	t.after(ms(float64(t.between(1100, 1650).Milliseconds())*t.pace()), func() {
-		if g.Turns == turn && g.Phase == game.Play && t.reveal == nil && t.seats[g.Cur].Bot {
-			t.act(g.Cur, game.BotTurn(g.Masked(g.Cur), g.Cur, t.rng))
+	turn, late := g.Turns, g.Late
+	plan := func(d time.Duration, seat int, choose func(g *game.State) (game.Action, bool)) {
+		t.after(ms(float64(d.Milliseconds())*t.pace()), func() {
+			if g.Turns != turn || g.Phase != game.Play || t.reveal != nil || !t.seats[seat].Bot {
+				return
+			}
+			if a, ok := choose(g.Masked(seat)); ok {
+				t.act(seat, a)
+			}
+		})
+	}
+	if cur := g.Cur; t.seats[cur].Bot {
+		wait := t.between(1100, 1650)
+		if late != nil && !t.seats[late.Seat].Bot { // Menschen Zeit zum Zwischenwerfen lassen
+			wait = t.between(2600, 3200)
 		}
-	})
+		plan(wait, cur, func(g *game.State) (game.Action, bool) { return game.BotTurn(g, cur, t.rng), true })
+	}
+	if late != nil && t.seats[late.Seat].Bot {
+		plan(t.between(700, 1800), late.Seat, func(g *game.State) (game.Action, bool) { return game.BotLate(g, late.Seat) })
+	}
 }
 
 // setBot übergibt einen Platz an den Server oder zurück an den Menschen.

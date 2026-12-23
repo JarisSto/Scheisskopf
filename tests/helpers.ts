@@ -19,7 +19,7 @@ export function table({ pile = [], hands, open = [], hidden = [], draw = [], cur
   const c = (r: number): Card => ({ id: id++, r, s: 0 });
   const slots = (l: number[] = []) => [0, 1, 2].map(i => (l[i] ? c(l[i]) : null));
   return {
-    decks: 1, pile: pile.map(c), draw: draw.map(c), out: [], cur, phase, ranking: [], loser: -1, turns: 0,
+    decks: 1, pile: pile.map(c), draw: draw.map(c), out: [], cur, phase, ranking: [], loser: -1, turns: 0, late: null,
     players: hands.map((h, i) => ({ hand: h.map(c), open: slots(open[i]), hidden: slots(hidden[i] ?? [4, 4, 4]), swapped: false, played: false, done: false })),
   };
 }

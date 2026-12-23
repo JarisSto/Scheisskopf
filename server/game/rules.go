@@ -172,7 +172,11 @@ func (g *State) canLay(seat int, ids, starts []int) bool {
 	if g.Phase == Start {
 		return fromHand == len(cards) && slices.Contains(starts, r)
 	}
-	if g.Phase != Play || seat != g.Cur || !canPlay(g.Pile, r) {
+	// Zwischenwerfen ergänzt den eigenen Zug, deshalb geht auch ein Joker auf den eigenen Joker
+	if g.Phase == Play && seat != g.Cur {
+		return g.Late != nil && g.Late.Seat == seat && !slices.ContainsFunc(ids, func(id int) bool { return !slices.Contains(g.Late.Cards, id) })
+	}
+	if g.Phase != Play || !canPlay(g.Pile, r) {
 		return false
 	}
 	if hand := len(g.Players[seat].Hand); hand > 0 && fromHand < len(cards) {

@@ -3,7 +3,7 @@
  * und schickt jedem Platz nur seine eigene Sicht. Läuft im Browser genauso wie auf dem Server.
  */
 import { BaseSession, type SessionOptions } from './baseSession.ts';
-import { botStart, botSwap, botTurn } from './bot.ts';
+import { botLate, botStart, botSwap, botTurn } from './bot.ts';
 import { applyAction, checkAction, createGame, RuleError } from './game.ts';
 import type { Action, GameAction, Reveal, Seat, TableView } from './protocol.ts';
 import { clearsPile, decksFor, startRanks } from './rules.ts';
@@ -100,10 +100,20 @@ export class Session extends BaseSession {
     if (a.type === 'swap') return;
     if (g.phase === 'over') {
       this.clock.after(1600, () => { this.status = 'end'; this.emit({ type: 'end' }); });
-    } else if (this.seats[g.cur]!.bot) {
-      const bot = g.cur;
-      this.clock.after(this.between(1100, 1650) * this.pace(), () => this.act(bot, botTurn(this.viewFor(bot).game!, bot, this.rng)));
-    }
+    } else this.botMoves();
+  }
+
+  /** Plant den Zug des Bots, der dran ist, und das Zwischenwerfen. Wer schneller ist, macht den anderen Plan hinfällig. */
+  private botMoves(): void {
+    const g = this.game!, { cur, turns, late } = g;
+    const plan = (ms: number, seat: number, choose: (view: GameState) => GameAction | null) => this.clock.after(ms * this.pace(), () => {
+      const a = g.turns === turns && !this.reveal && choose(this.viewFor(seat).game!);
+      if (a) this.act(seat, a);
+    });
+    // Einem Menschen, der zwischenwerfen kann, lassen Bots Zeit dafür
+    const wait = late && !this.seats[late.seat]!.bot ? this.between(2600, 3200) : this.between(1100, 1650);
+    if (this.seats[cur]!.bot) plan(wait, cur, view => botTurn(view, cur, this.rng));
+    if (late && this.seats[late.seat]!.bot) plan(this.between(700, 1800), late.seat, view => botLate(view, late.seat));
   }
 
   // ---- Hilfen ----

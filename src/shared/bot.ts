@@ -23,6 +23,13 @@ export function botStart(g: GameState, seat: number, starts: readonly number[]):
   return { type: 'play', cards: ids(hand.filter(c => c.r === low).slice(0, BOMB)) };
 }
 
+/** Zwischenwerfen: Sonderkarten hebt der Bot auf, außer sie machen eine Bombe voll. */
+export function botLate(g: GameState, seat: number): GameAction | null {
+  if (g.late?.seat !== seat) return null;
+  const { r } = g.pile.at(-1)!, cards = g.late.cards.slice(0, maxCount(g.pile, r));
+  return SPECIAL.has(r) && topRun(g.pile, r) + cards.length < BOMB ? null : { type: 'play', cards };
+}
+
 export function botTurn(g: GameState, seat: number, rng: Rng): GameAction {
   const p = g.players[seat]!, src = source(g, seat);
   if (mustTake(g, seat)) return { type: 'take' };

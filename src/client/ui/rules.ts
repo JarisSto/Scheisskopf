@@ -11,6 +11,7 @@ import { button, clearButtons, panel } from '../render/widgets.ts';
 const RULES: Record<Mode, [string, string][]> = { scheisskopf: [
   ['Ziel', 'Werde erst die Handkarten los, dann die offenen, dann die verdeckten. Der Letzte ist der Scheißkopf.'],
   ['Legen', 'Gleich hoch oder höher, beliebig viele vom selben Wert. Danach wird auf 5 Karten nachgezogen. Kannst du nicht, nimmst du den Stapel.'],
+  ['Extra', 'Ziehst du den Wert nach, den du gerade gelegt hast, darfst du ihn dazwischenwerfen, bis der Nächste gespielt hat.'],
   ['Start', 'Einmal tauschen erlaubt: Handkarte wählen, dann offene Karte anklicken. Wer zuerst eine 4 bis 7 legt, fängt an.'],
   ['2', 'Der Nächste darf alles legen.'], ['3', 'Der Nächste muss auf die Karte darunter antworten.'], ['7', 'Der Nächste muss 7 oder niedriger legen.'],
   ['8', 'Pro 8 setzt ein Spieler aus.'], ['10', 'Stapel weg, du bist nochmal dran.'], ['J', 'Der Nächste nimmt auf. Nur eine 3 leitet weiter.'],

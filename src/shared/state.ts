@@ -24,4 +24,6 @@ export interface GameState {
   ranking: number[];
   loser: number;
   turns: number;
+  /** Zwischenwerfen: gerade gezogene Karten (IDs) vom selben Wert wie die eben gelegten. Nur `seat` sieht das. */
+  late: { seat: number; cards: number[] } | null;
 }
