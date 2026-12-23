@@ -16,7 +16,7 @@ export const SPECIALS: Record<number, { bg: string; fg: string; art: ArtName; ti
   2: { bg: C.teal, fg: C.ink, art: 'fresh', tip: '2: Der Nächste darf alles legen' },
   3: { bg: C.leaf, fg: C.ink, art: 'pass', tip: '3: Weiterleiten, es zählt die Karte darunter' },
   7: { bg: C.blue, fg: C.cream, art: 'down', tip: '7: Der Nächste muss 7 oder niedriger legen' },
-  8: { bg: C.skin, fg: C.wine, art: 'pause', tip: '8: Ein Spieler pro 8 setzt aus' },
+  8: { bg: C.lilac, fg: C.ink, art: 'skip', tip: '8: Ein Spieler pro 8 setzt aus' },
   10: { bg: C.amber, fg: C.wine, art: 'flame', tip: '10: Stapel weg, du bist nochmal dran' },
   15: { bg: C.wine, fg: C.amber, art: 'head', tip: 'Joker: Der Nächste nimmt auf, nur eine 3 hilft' }
 };
@@ -95,7 +95,7 @@ export function face(c: Card, style: FaceStyle = 'special'): Faces {
     glyphs(q, rankLabel(c.r), 4, 5, 2, fg);
     if (!joker) art(q, SUITS[c.s]!, 4, 22, 1, fg);
     const center = (n: ArtName, k: number, col: string, alt?: string) => { const a = ART[n]; art(q, n, Math.round(28 - a[0]!.length * k / 2), Math.round(41 - a.length * k / 2), k, col, alt); };
-    if (sp) center(sp.art, 2, joker ? C.copper : fg, joker ? C.amber : c.r === 10 ? C.cream : bg);
+    if (sp) center(sp.art, 2, joker ? C.copper : fg, joker ? C.amber : c.r === 10 || c.r === 8 ? C.cream : bg);
     else if (c.r >= 11 && c.r <= 13) court(q, c.r);
     else {
       const k = c.r === 14 ? 4 : 3, name = SUITS[c.s]!, x = Math.round(28 - 3.5 * k), y = Math.round(41 - 3.5 * k);
