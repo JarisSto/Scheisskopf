@@ -25,11 +25,13 @@ type tester struct {
 	view  *view
 	event string
 	errs  []string
+	list  []listedRoom
 }
 
 type incoming struct {
 	Type, Message string
 	Room          *roomInfo
+	Rooms         []listedRoom
 	View          *view
 	Event         map[string]any
 }
@@ -75,6 +77,8 @@ func (c *tester) next() bool {
 	switch m.Type {
 	case "room":
 		c.room = m.Room
+	case "rooms":
+		c.list = m.Rooms
 	case "error":
 		c.errs = append(c.errs, m.Message)
 	case "update":
@@ -440,7 +444,7 @@ func TestHostLeavesAndRoomCloses(t *testing.T) {
 	for range 100 {
 		time.Sleep(10 * time.Millisecond)
 		h.mu.Lock()
-		empty := h.rooms == 0 && len(h.players) == 0 && len(h.names) == 0
+		empty := len(h.rooms) == 0 && len(h.players) == 0 && len(h.names) == 0
 		h.mu.Unlock()
 		if empty {
 			return
@@ -462,4 +466,96 @@ func TestKick(t *testing.T) {
 	a.send(`{"type":"remove","seat":1}`)
 	b.until("draußen", func() bool { return b.room == nil && len(b.errs) == 1 })
 	a.until("Platz frei", a.seats(1))
+}
+
+func TestRoomListAndWatching(t *testing.T) {
+	h, url := setup(t)
+	ws, _, err := websocket.Dial(t.Context(), url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.CloseNow() })
+	guest := &tester{t: t, ws: ws} // sieht die Liste auch ohne Namen
+	guest.send(`{"type":"list","on":true}`)
+	guest.until("leere Liste", func() bool { return guest.list != nil && len(guest.list) == 0 })
+
+	a := dial(t, url, "Jaris")
+	a.send(`{"type":"host","max":3,"mode":"durak"}`)
+	a.until("Raum", a.seats(1))
+	guest.until("offene Lobby", func() bool {
+		return slices.Equal(guest.list, []listedRoom{{Host: "Jaris", Mode: modeDurak, Status: "lobby", Seats: 1, Max: 3}})
+	})
+	b := dial(t, url, "Mia")
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	a.send(`{"type":"start"}`)
+	guest.until("läuft", func() bool { return guest.list[0].Status == "game" })
+
+	// Zuschauen: keine Hand zu sehen (prüft noSecrets), ziehen geht nicht
+	w := dial(t, url, "Tom")
+	w.send(`{"type":"watch","name":"Niemand"}`)
+	w.wantErr(errNoRoom)
+	w.send(`{"type":"watch","name":"Jaris"}`)
+	w.until("Tisch", func() bool { return w.view != nil && w.view.Durak != nil })
+	if w.view.Me != -1 || w.room.Me != -1 {
+		t.Errorf("Zuschauer auf Platz %d, im Raum %d", w.view.Me, w.room.Me)
+	}
+	w.send(`{"type":"action","action":{"type":"take"}}`)
+	w.wantErr(errNotNow)
+	w.send(`{"type":"start"}`)
+	w.wantErr(errNotNow)
+	watched := func(c *tester, names ...string) func() bool {
+		return func() bool { return c.room != nil && slices.Equal(c.room.Watchers, names) }
+	}
+	a.until("Zuschauer", watched(a, "Tom"))
+	guest.until("Zahl der Zuschauer", func() bool { return guest.list[0].Watchers == 1 })
+
+	// Kurz weg: derselbe Zuschauer ist wieder da
+	w.ws.CloseNow()
+	w = dial(t, url, "Tom")
+	w.until("wieder am Tisch", func() bool { return w.view != nil && w.view.Me == -1 })
+
+	// Wer noch einen Platz hat, schaut nicht zu, sondern spielt weiter
+	b.send(`{"type":"leave"}`)
+	b.until("draußen", func() bool { return b.room == nil })
+	b.send(`{"type":"list","on":true}`)
+	b.until("eigener Platz", func() bool { return len(b.list) == 1 && b.list[0].Mine })
+	b.send(`{"type":"watch","name":"Jaris"}`)
+	b.until("zurück", func() bool { return b.room != nil && b.room.Me == 1 })
+
+	done := make(chan bool)
+	go func() { b.playDurak(); done <- true }()
+	go func() {
+		w.until("Ende gesehen", func() bool { return w.view.Status == "end" })
+		done <- true
+	}()
+	a.playDurak()
+	<-done
+	<-done
+
+	// In der Lobby darf sich der Zuschauer dazusetzen
+	a.send(`{"type":"lobby"}`)
+	w.until("Lobby", func() bool { return w.room.Status == "lobby" })
+	w.send(`{"type":"join","name":"Jaris"}`)
+	w.until("spielt mit", func() bool { return w.room.Me == 2 && len(w.room.Watchers) == 0 })
+
+	// Ein stiller Abgang räumt auf, auch nur mit Zuschauern bleibt kein Raum übrig
+	x := dial(t, url, "Eva")
+	x.send(`{"type":"watch","name":"Jaris"}`)
+	a.until("Eva", watched(a, "Eva"))
+	x.ws.CloseNow()
+	a.until("Eva weg", watched(a))
+	y := dial(t, url, "Ida")
+	y.send(`{"type":"watch","name":"Jaris"}`)
+	y.until("schaut zu", watched(y, "Ida"))
+	for _, c := range []*tester{a, b, w} {
+		c.send(`{"type":"leave"}`)
+	}
+	y.until("Raum zu", func() bool { return y.room == nil && len(y.errs) == 1 })
+	guest.until("Liste leer", func() bool { return len(guest.list) == 0 })
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.rooms) != 0 || h.players["token-token-token-Eva"] != nil {
+		t.Error("Raum oder Zuschauer bleiben übrig")
+	}
 }

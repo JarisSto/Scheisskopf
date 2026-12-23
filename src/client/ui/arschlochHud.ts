@@ -1,6 +1,6 @@
 import { arschlochActors, canFollow, canPassTrick, openSwap, pending, titleOf } from '../../shared/arschloch/rules.ts';
 import type { Card } from '../../shared/cards.ts';
-import { app, type ArschlochTable, nameOf } from '../app.ts';
+import { app, type ArschlochTable, nameOf, watching } from '../app.ts';
 import { askArschloch, canArschlochMove, canAskArschloch, layArschloch, send } from '../controller.ts';
 import { rankLabel, rankName, rankPlural } from '../render/cardFaces.ts';
 import { text, textW } from '../render/font.ts';
@@ -8,7 +8,7 @@ import { C } from '../render/palette.ts';
 import { size, ui } from '../render/stage.ts';
 import { box, button } from '../render/widgets.ts';
 import { layout } from '../table/layout.ts';
-import { actionButton, drawMessage, drawSeat, type Message, sideButtons } from './hud.ts';
+import { actionButton, drawMessage, drawSeat, drawWatching, type Message, sideButtons } from './hud.ts';
 
 export function drawArschlochHud(t: ArschlochTable): void {
   const { g, me, view } = t, acting = arschlochActors(g);
@@ -17,6 +17,7 @@ export function drawArschlochHud(t: ArschlochTable): void {
   });
   if (view.status !== 'game') return;
   if (g.phase === 'play') drawRequirement(t);
+  if (watching(view)) { drawWatching(); return; }
   if (openSwap(g, me)?.ask === 0) drawAsk();
   drawMessage(message(t));
   drawButtons(t);

@@ -140,6 +140,10 @@ func (h *Hub) dispatch(c *client, req request) error {
 		}
 		return err
 	}
+	if req.Type == "list" { // geht auch ohne Namen
+		h.browse(c, req.On)
+		return nil
+	}
 	p := c.p
 	if p == nil || p.conn != c {
 		return errNotNow
@@ -151,6 +155,8 @@ func (h *Hub) dispatch(c *client, req request) error {
 		return h.setMode(p, req.Mode)
 	case "join":
 		return h.join(p, req.Name)
+	case "watch":
+		return h.watchRoom(p, req.Name)
 	case "leave":
 		h.leave(p)
 		return nil

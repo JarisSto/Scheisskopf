@@ -2,7 +2,7 @@
  * Verbindung zum Spielserver: anmelden, Raum, automatisch neu verbinden.
  * Der Name liegt im localStorage, dazu ein zufälliges Token als Ausweis für den eigenen Platz.
  */
-import type { OnlineMessage, OnlineRequest, RoomInfo, ServerMessage } from '../../shared/protocol.ts';
+import type { ListedRoom, OnlineMessage, OnlineRequest, RoomInfo, ServerMessage } from '../../shared/protocol.ts';
 import { clearNotifications, pushServer } from './push.ts';
 
 export const NAME_MAX = 12;
@@ -15,13 +15,15 @@ const save = (key: string, value: string) => { try { localStorage.setItem(key, v
 export const online = {
   name: load(KEY.name) ?? '',
   room: null as RoomInfo | null,
+  /** Spieleliste, null = noch nicht geladen */
+  rooms: null as ListedRoom[] | null,
   /** Letzte Meldung vom Server für Menü und Lobby */
   error: '',
   busy: false,
   /** Verbindung im Raum verloren, neuer Versuch läuft */
   offline: false,
 };
-export const isHost = () => !!online.room && online.room.me === online.room.host;
+export const isHost = () => !!online.room && online.room.me >= 0 && online.room.me === online.room.host;
 
 interface Listener { message(msg: ServerMessage): void; room(): void }
 let listener: Listener;
@@ -32,6 +34,10 @@ let socket: WebSocket | null = null;
 let known: string | null = null;
 /** Wird nach der Anmeldung geschickt */
 let pending: OnlineRequest | null = null;
+/** Die Spieleliste ist offen. Dafür reicht eine Verbindung ohne Anmeldung. */
+let browsing = false;
+/** Beim Verbinden gleich anmelden */
+let login = false;
 let greeting = false, tries = 0, retry: ReturnType<typeof setTimeout> | undefined;
 
 // ---- Ausweis ----
@@ -72,7 +78,16 @@ export function request(r: OnlineRequest): void {
   online.error = ''; online.busy = true;
   if (known !== null && known === online.name.trim()) { transmit(r); return; }
   pending = r;
-  if (socket?.readyState === WebSocket.OPEN) void greet(); else if (!socket) connect();
+  if (socket?.readyState === WebSocket.OPEN) void greet(); else if (!socket) connect(true);
+}
+
+/** Spieleliste laden und aktuell halten. Darf in jedem Bild aufgerufen werden. */
+export function browse(on: boolean): void {
+  if (on === browsing) return;
+  browsing = on;
+  if (!on) online.rooms = null;
+  if (socket?.readyState === WebSocket.OPEN) transmit({ type: 'list', on });
+  else if (on && !socket) connect(false);
 }
 
 export function leaveRoom(): void {
@@ -86,7 +101,7 @@ export function leaveRoom(): void {
 export async function resumeRoom(): Promise<void> {
   if (!load(KEY.room) || !online.name) return;
   await identity();
-  if (ownsName && !socket) connect(); // ein zweiter Tab gehört nicht in den Raum des ersten
+  if (ownsName && !socket) connect(true); // ein zweiter Tab gehört nicht in den Raum des ersten
 }
 
 function setRoom(room: RoomInfo | null): void {
@@ -104,10 +119,15 @@ function drop(): void {
   old?.close();
 }
 
-function connect(): void {
+function connect(hello: boolean): void {
+  clearTimeout(retry);
+  login = hello;
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   socket = ws; known = null;
-  ws.onopen = () => void greet();
+  ws.onopen = () => {
+    if (browsing) transmit({ type: 'list', on: true });
+    if (login || pending) void greet();
+  };
   ws.onmessage = e => { if (socket === ws) receive(JSON.parse(e.data as string) as OnlineMessage); };
   ws.onclose = () => { if (socket === ws) lost(); };
 }
@@ -127,9 +147,9 @@ async function greet(): Promise<void> {
 function lost(): void {
   const waiting = online.busy;
   drop();
-  if (!online.room) { if (waiting) online.error = 'Server nicht erreichbar'; return; }
-  online.offline = true;
-  retry = setTimeout(connect, Math.min(5000, 500 * 2 ** tries++));
+  if (!online.room && waiting) online.error = 'Server nicht erreichbar';
+  online.offline = !!online.room; online.rooms = null;
+  if (online.room || browsing) retry = setTimeout(() => { if (!socket && (online.room || browsing)) connect(!!online.room); }, Math.min(5000, 500 * 2 ** tries++));
 }
 
 function receive(msg: OnlineMessage): void {
@@ -148,8 +168,13 @@ function receive(msg: OnlineMessage): void {
       if (first && next && !msg.room) { online.busy = true; transmit(next); }
       return;
     }
+    case 'rooms':
+      tries = 0;
+      if (browsing) online.rooms = msg.rooms;
+      return;
     case 'replaced':
       drop();
+      browsing = false; // die Liste verbindet sich danach neu
       setRoom(null);
       online.error = 'Du spielst jetzt in einem anderen Fenster';
       return;

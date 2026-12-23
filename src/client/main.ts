@@ -4,7 +4,7 @@ import { initOnline } from './controller.ts';
 import { initInput } from './input.ts';
 import { updateBackdrop } from './render/backdrop.ts';
 import { canvas, render, size, ui } from './render/stage.ts';
-import { online } from './net/online.ts';
+import { browse, online } from './net/online.ts';
 import { clearButtons, hoveredButton, syncFields } from './render/widgets.ts';
 import { hoveredArschlochCard, updateArschlochTargets } from './table/arschlochCards.ts';
 import { hoveredCard, joltPile, updateTargets } from './table/cards.ts';
@@ -15,12 +15,14 @@ import { layout, updateLayout } from './table/layout.ts';
 import { drawArschlochHud } from './ui/arschlochHud.ts';
 import { drawDurakHud } from './ui/durakHud.ts';
 import { drawEnd } from './ui/end.ts';
+import { drawGames } from './ui/games.ts';
 import { drawHud } from './ui/hud.ts';
 import { drawMenu, updateShowcase } from './ui/menu.ts';
 import { drawConnection, drawLobby, drawOnline } from './ui/online.ts';
 import { drawRules } from './ui/rules.ts';
 import { drawSettings } from './ui/settings.ts';
 import { drawVote } from './ui/vote.ts';
+import { drawWatchers } from './ui/watchers.ts';
 
 let prev = performance.now();
 const links = document.getElementById('links')!;
@@ -42,20 +44,20 @@ function frame(time: number): void {
   const view = app.view, t = table(), d = durakTable(), a = arschlochTable();
   let hover = null;
   if (t) {
-    updateLayout(t.g.players.length);
+    updateLayout(t.view);
     hover = hoveredCard();
     updateTargets(hover);
     moveCards(dt, missed);
     joltPile();
     drawHud(t, hover);
   } else if (d) {
-    updateLayout(d.g.players.length, 'durak');
+    updateLayout(d.view);
     hover = hoveredDurakCard();
     updateDurakTargets(hover);
     moveCards(dt, missed);
     drawDurakHud(d);
   } else if (a) {
-    updateLayout(a.g.players.length, 'arschloch');
+    updateLayout(a.view);
     hover = hoveredArschlochCard();
     updateArschlochTargets(hover);
     moveCards(dt, missed);
@@ -64,7 +66,9 @@ function frame(time: number): void {
   updateShowcase(!view && app.screen === 'menu' && !online.room, dt);
   if (view?.status !== 'end') drawEffects(dt);
   if (view?.status === 'game') drawEmotes(view);
+  browse(!view && !online.room && app.screen !== 'menu');
   if (!view && online.room) drawLobby(online.room);
+  else if (!view && app.screen === 'games') drawGames();
   else if (!view && app.screen === 'online') drawOnline();
   else if (!view) drawMenu();
   else if (view.status === 'vote') drawVote(view);
@@ -72,6 +76,7 @@ function frame(time: number): void {
   drawConnection();
   if (app.overlay === 'rules') drawRules();
   else if (app.overlay === 'settings') drawSettings();
+  else if (app.overlay === 'watchers') drawWatchers();
   syncFields();
   // Impressum und Datenschutz: im Menü immer da, sonst wären sie Tisch und Fenstern im Weg
   const covered = !!view || !!online.room || app.screen !== 'menu' || !!app.overlay;
