@@ -42,6 +42,7 @@ Ein nginx ist als Einziges von außen erreichbar. Er liefert den Client aus und 
 - Namen sind eindeutig, solange jemand verbunden ist. Es gibt kein Passwort: Ein zufälliges Token im Browser weist den Spieler aus.
 - Bricht die Verbindung ab, verbindet sich der Client neu. Nach 20 Sekunden spielt ein Bot weiter, bis der Mensch zurück ist.
 - Die Liste zeigt jeden Raum, private Räume gibt es nicht. Zuschauer sehen keine einzige Hand. Alle im Raum sehen ein Auge mit der Zahl der Zuschauer, ein Tipp darauf zeigt die Namen.
+- Emotes sehen alle am Tisch. Auch Zuschauer dürfen, ihre Figur erscheint mit Namen am linken Rand.
 - Geht der Host, wird der nächste Mitspieler Host.
 - Alles liegt im Arbeitsspeicher. Ein Neustart des Servers beendet laufende Partien.
 - Es gibt noch kein Zeitlimit pro Zug.

@@ -57,6 +57,7 @@ type request struct {
 	Max    int                   `json:"max"`
 	Mode   string                `json:"mode"`
 	Seat   int                   `json:"seat"`
+	Emote  string                `json:"emote"`
 	Action json.RawMessage       `json:"action"`
 	On     bool                  `json:"on"`
 	Sub    *webpush.Subscription `json:"sub"`
@@ -177,6 +178,8 @@ func (h *Hub) dispatch(c *client, req request) error {
 		}
 		p.sub = req.Sub
 		return nil
+	case "emote":
+		return h.emote(p, req.Emote)
 	case "action":
 		if p.room == nil || p.room.table == nil {
 			return errNotNow

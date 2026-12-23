@@ -3,6 +3,7 @@ package lobby
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"net/http/httptest"
 	"slices"
@@ -19,13 +20,14 @@ import (
 
 // tester spielt einen echten Client über WebSocket.
 type tester struct {
-	t     *testing.T
-	ws    *websocket.Conn
-	room  *roomInfo
-	view  *view
-	event string
-	errs  []string
-	list  []listedRoom
+	t      *testing.T
+	ws     *websocket.Conn
+	room   *roomInfo
+	view   *view
+	event  string
+	errs   []string
+	list   []listedRoom
+	emotes []string
 }
 
 type incoming struct {
@@ -34,6 +36,8 @@ type incoming struct {
 	Rooms         []listedRoom
 	View          *view
 	Event         map[string]any
+	Seat          int
+	Name, Emote   string
 }
 
 func setup(t *testing.T) (*Hub, string) {
@@ -79,6 +83,8 @@ func (c *tester) next() bool {
 		c.room = m.Room
 	case "rooms":
 		c.list = m.Rooms
+	case "emote":
+		c.emotes = append(c.emotes, fmt.Sprint(m.Seat, m.Name, m.Emote))
 	case "error":
 		c.errs = append(c.errs, m.Message)
 	case "update":
@@ -558,4 +564,42 @@ func TestRoomListAndWatching(t *testing.T) {
 	if len(h.rooms) != 0 || h.players["token-token-token-Eva"] != nil {
 		t.Error("Raum oder Zuschauer bleiben übrig")
 	}
+}
+
+func TestEmotes(t *testing.T) {
+	h, url := setup(t)
+	h.Scale = 1 // die Partie soll nicht vorher enden
+	a, b, w, x := dial(t, url, "Jaris"), dial(t, url, "Mia"), dial(t, url, "Tom"), dial(t, url, "Eva")
+	a.send(`{"type":"host","max":2,"mode":"durak"}`)
+	a.until("Raum", a.seats(1))
+	a.send(`{"type":"emote","emote":"prost"}`) // noch in der Lobby
+	a.wantErr(errNotNow)
+	b.send(`{"type":"join","name":"Jaris"}`)
+	b.until("drin", b.seats(2))
+	a.send(`{"type":"start"}`)
+	a.until("Tisch", func() bool { return a.view != nil })
+	w.send(`{"type":"watch","name":"Jaris"}`)
+	w.until("Tisch", func() bool { return w.view != nil })
+	x.send(`{"type":"emote","emote":"prost"}`) // an keinem Tisch
+	x.wantErr(errNotNow)
+
+	// Zuschauer und Spieler: Alle sehen es, auch man selbst
+	want := func(list ...string) {
+		t.Helper()
+		for _, c := range []*tester{a, b, w} {
+			c.until("Emote", func() bool { return len(c.emotes) >= len(list) })
+			if !slices.Equal(c.emotes, list) {
+				t.Errorf("Emotes %v, erwartet %v", c.emotes, list)
+			}
+		}
+	}
+	tom, mia := fmt.Sprint(-1, "Tom", "prost"), fmt.Sprint(1, "Mia", "wuetend")
+	w.send(`{"type":"emote","emote":"prost"}`)
+	want(tom)
+	// Zu schnell hintereinander fällt weg, Unbekanntes ist ein Fehler
+	w.send(`{"type":"emote","emote":"prost"}`)
+	w.send(`{"type":"emote","emote":"quatsch"}`)
+	w.wantErr(errNotNow)
+	b.send(`{"type":"emote","emote":"wuetend"}`)
+	want(tom, mia)
 }

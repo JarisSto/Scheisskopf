@@ -15,7 +15,7 @@ Ein Emote gilt immer für alle sieben Figuren. Neu gezeichnet wird nur die Beweg
 
 ## Schritte
 
-1. **Name:** in `src/client/table/reactions.ts` den Typ `Emote` erweitern. Danach zeigt `bun run typecheck`, wo noch Einträge fehlen.
+1. **Name:** in `src/shared/protocol.ts` den Typ `Emote` erweitern und denselben Namen in `emotes` in `server/lobby/hub.go` eintragen, sonst lehnt der Server ihn ab. Danach zeigt `bun run typecheck`, wo noch Einträge fehlen.
 2. **Bewegung:** in `src/client/render/poses.ts` eine Funktion `(t: number) => Pose` schreiben und in `POSES` eintragen.
    - `t` = Sekunden seit Beginn. Die Felder von `Pose` (Kopf, Augen, Mund, Röte, Dampf …) sind dort erklärt.
    - `props` zeichnet den rechten Arm und Gegenstände, immer mit den Farben aus `paint`, damit es zu jeder Figur passt. Auch wenn der Arm nichts tut, muss er gezeichnet werden.
@@ -39,5 +39,5 @@ Ein Emote gilt immer für alle sieben Figuren. Neu gezeichnet wird nur die Beweg
 
 ## Grenzen
 
-- Emotes gibt es bisher nur gegen Bots (`emotesOn`). Online fehlt noch die Nachricht über den Server.
+- Online verteilt der Server Emotes an alle am Tisch. Zuschauer stehen klein mit Namen am linken Rand (`guests.ts`). Bots reagieren nur in lokalen Partien.
 - Der Mensch steht ohne eigene Figur (-1) als Günter da.

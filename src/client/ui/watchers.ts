@@ -5,11 +5,10 @@ import { C } from '../render/palette.ts';
 import { size, ui } from '../render/stage.ts';
 import { button, clearButtons, panel } from '../render/widgets.ts';
 
-/** Auge mit der Zahl der Zuschauer, ein Tipp zeigt ihre Namen. Rückgabe: Es schaut jemand zu. */
-export function eyeButton(x: number, y: number, w: number, h: number): boolean {
+/** Auge mit der Zahl der Zuschauer, ein Tipp zeigt ihre Namen. Ohne Zuschauer gibt es keins. */
+export function eyeButton(x: number, y: number, w: number, h: number): void {
   const n = online.room?.watchers.length ?? 0;
   if (n) button(x, y, w, h, 'Zuschauer', () => openOverlay('watchers'), { col: C.plum, icon: 'eye', tag: String(n) });
-  return n > 0;
 }
 
 /** Dasselbe in der rechten oberen Ecke eines Fensters */

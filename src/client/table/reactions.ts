@@ -1,6 +1,5 @@
-import type { Seat, TableEvent } from '../../shared/protocol.ts';
+import type { Emote, Seat, TableEvent } from '../../shared/protocol.ts';
 
-export type Emote = 'prost' | 'wuetend';
 export interface Reaction { seat: number; emote: Emote }
 
 /** Wer auf ein Ereignis mit einem Emote reagieren könnte: Aufnehmen macht wütend, fertig werden wird begossen */

@@ -2,7 +2,7 @@
 import { C } from '../render/palette.ts';
 import { button } from '../render/widgets.ts';
 import { EMOTES, emoteReady, emoteSelf, emotesOn } from '../table/emotes.ts';
-import type { Emote } from '../table/reactions.ts';
+import type { Emote } from '../../shared/protocol.ts';
 
 let open = false;
 export const closeEmotes = () => { open = false; };

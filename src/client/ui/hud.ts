@@ -152,15 +152,24 @@ export function sideButtons(): void {
   const sh = tall ? h : big ? h - 4 : 16, sy = tall ? y : y - sh - 6, sw = tall ? side : 40;
   button(tall ? 5 : x, sy, sw, sh, 'Menü', leave, plum);
   button(W - (tall ? side + 5 : 46), sy, sw, sh, 'Regeln', () => openOverlay('rules'), plum);
-  // Emotes gibt es nur gegen Bots, Zuschauer nur online: Beide Knöpfe teilen sich einen Platz
-  const options = { ...plum, icon: 'gear' as const };
+  const options = { ...plum, icon: 'gear' as const }, settings = () => openOverlay('settings');
   if (tall) {
-    button(5 + side + 4, sy, gear, sh, 'Einstellungen', () => openOverlay('settings'), options);
+    button(5 + side + 4, sy, gear, sh, 'Einstellungen', settings, options);
+    // Emotes über den Regeln, das Auge gegenüber über dem Menü
     emoteButton(W - side - 5, sy - sh - 6, side, sh, W - 5);
-    eyeButton(W - side - 5, sy - sh - 6, side, sh);
+    eyeButton(5, sy - sh - 6, side, sh);
+    return;
+  }
+  // Einstellungen, Emotes und Auge teilen sich die Reihe, je nachdem, was es gerade gibt
+  const yy = sy - sh - 4, emotes = emotesOn(), eye = !!online.room?.watchers.length;
+  if (emotes && eye) {
+    button(x, yy, 24, sh, 'Einstellungen', settings, options);
+    emoteButton(x + 27, yy, 24, sh, W - 6);
+    eyeButton(x + 54, yy, 30, sh);
   } else {
-    const half = eyeButton(W - 46, sy - sh - 4, 40, sh) || emotesOn();
-    button(x, sy - sh - 4, half ? 40 : 84, sh, 'Einstellungen', () => openOverlay('settings'), half ? options : plum);
-    emoteButton(W - 46, sy - sh - 4, 40, sh, W - 6);
+    const half = emotes || eye;
+    button(x, yy, half ? 40 : 84, sh, 'Einstellungen', settings, half ? options : plum);
+    emoteButton(x + 44, yy, 40, sh, W - 6);
+    eyeButton(x + 44, yy, 40, sh);
   }
 }

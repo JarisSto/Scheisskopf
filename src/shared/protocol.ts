@@ -83,6 +83,9 @@ export type TableEvent =
   | { type: 'reveal'; seat: number }
   | { type: 'end' };
 
+/** Figur, die ein Spieler oder Zuschauer kurz groß zeigt. Ändert nichts am Spiel. */
+export type Emote = 'prost' | 'wuetend';
+
 export interface Reveal { seat: number; cards: Card[] }
 
 /** Der Tisch aus Sicht eines Platzes. Unbekannte Karten haben r = 0. */
@@ -107,6 +110,9 @@ export type ServerMessage =
   /** resync: ganzer Tisch nach einer Unterbrechung, Ereignisse dazwischen fehlen */
   | { type: 'update'; view: TableView; event: TableEvent | null; resync?: boolean }
   | { type: 'error'; message: string };
+
+/** Emote am Online-Tisch. seat -1 = Zuschauer, dann sagt nur der Name, wer es war. */
+export interface EmoteMessage { type: 'emote'; seat: number; name: string; emote: Emote }
 
 // ---- Online: Räume auf dem Server (server/lobby) ----
 export interface RoomSeat extends Seat { online: boolean }
@@ -150,10 +156,13 @@ export type OnlineRequest =
   | { type: 'away'; on: boolean }
   /** Adresse für Mitteilungen, null = keine mehr */
   | { type: 'push'; sub: PushSubscriptionJSON | null }
+  /** An alle im Raum, auch Zuschauer dürfen das */
+  | { type: 'emote'; emote: Emote }
   | { type: 'action'; action: Action };
 
 export type OnlineMessage =
   | ServerMessage
+  | EmoteMessage
   | { type: 'welcome'; name: string; pushKey: string }
   | { type: 'room'; room: RoomInfo | null }
   | { type: 'rooms'; rooms: ListedRoom[] }

@@ -1,5 +1,5 @@
 /** Große Figuren für Emotes. Die kleinen Porträts derselben Figuren stehen in portraits.ts. */
-import type { Emote } from '../table/reactions.ts';
+import type { Emote } from '../../shared/protocol.ts';
 import { C, shade } from './palette.ts';
 import { blob, type Ctx, rect, tint } from './pixels.ts';
 import { POSES } from './poses.ts';

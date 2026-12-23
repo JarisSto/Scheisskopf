@@ -2,7 +2,7 @@
  * Verbindung zum Spielserver: anmelden, Raum, automatisch neu verbinden.
  * Der Name liegt im localStorage, dazu ein zufälliges Token als Ausweis für den eigenen Platz.
  */
-import type { ListedRoom, OnlineMessage, OnlineRequest, RoomInfo, ServerMessage } from '../../shared/protocol.ts';
+import type { EmoteMessage, ListedRoom, OnlineMessage, OnlineRequest, RoomInfo, ServerMessage } from '../../shared/protocol.ts';
 import { clearNotifications, pushServer } from './push.ts';
 
 export const NAME_MAX = 12;
@@ -25,7 +25,7 @@ export const online = {
 };
 export const isHost = () => !!online.room && online.room.me >= 0 && online.room.me === online.room.host;
 
-interface Listener { message(msg: ServerMessage): void; room(): void }
+interface Listener { message(msg: ServerMessage | EmoteMessage): void; room(): void }
 let listener: Listener;
 export const listen = (l: Listener) => { listener = l; };
 
@@ -74,7 +74,7 @@ const transmit = (r: OnlineRequest) => socket?.send(JSON.stringify(r));
 
 /** Anfrage schicken. Verbindet und meldet an, falls nötig. */
 export function request(r: OnlineRequest): void {
-  if (r.type === 'action' || online.room) { if (known !== null) transmit(r); return; }
+  if (r.type === 'action' || r.type === 'emote' || online.room) { if (known !== null) transmit(r); return; }
   online.error = ''; online.busy = true;
   if (known !== null && known === online.name.trim()) { transmit(r); return; }
   pending = r;
