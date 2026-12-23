@@ -13,6 +13,7 @@ const LOUDNESS = 0.2, VOICE = 1.2, MODE_VOICE = 1.5, AMBIENCE = 0.16, AMBIENCE_F
 /** Abweichungen von der einheitlichen Lautstärke */
 const MIX: Partial<Record<SoundName, number>> = {
   'karte-waehlen': 0.4, 'nachziehen': 0.4, 'austeilen': 0.7, 'ungueltig': 0.5, 'du-bist-dran': 0.6, 'abstimmung': 0.6, 'gegner-fertig': 0.7, 'bombe': 1.4,
+  'passen': 0.5, 'stich-abraeumen': 0.6,
 };
 
 let ac: AudioContext | null = null, master: GainNode | null = null;
