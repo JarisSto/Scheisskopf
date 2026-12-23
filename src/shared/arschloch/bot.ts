@@ -12,10 +12,17 @@ export function arschlochBot(g: ArschlochState, seat: number): ArschlochAction {
   const ids = (cards: Card[]) => cards.map(c => c.id);
 
   const swap = openSwap(g, seat);
+  if (swap && !swap.ask) {
+    // Hohe Werte sind am besten, aber je mehr davon man selbst hat, desto eher geht die Frage ins Leere
+    const worth = (r: number) => strength(r) * (4 - hand.filter(c => c.r === r).length);
+    let r = 2;
+    for (let x = 14; x > 2; x--) if (worth(x) > worth(r)) r = x;
+    return { type: 'ask', r };
+  }
   if (swap) {
     // Niedrige einzelne Karten zuerst abgeben, Paare und Drillinge möglichst behalten
     const cost = (c: Card) => strength(c.r) + 3 * (hand.filter(x => x.r === c.r).length - 1);
-    return { type: 'give', cards: ids([...hand].sort((a, b) => cost(a) - cost(b) || a.id - b.id).slice(0, swap.count)) };
+    return { type: 'give', cards: ids([...hand].sort((a, b) => cost(a) - cost(b) || a.id - b.id).slice(0, swap.got.length)) };
   }
 
   // Gleiche Karten zusammen, die niedrigsten vorn

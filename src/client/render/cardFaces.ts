@@ -11,6 +11,7 @@ const LABEL: Record<number, string> = { 11: 'B', 12: 'D', 13: 'K', 14: 'A', 15: 
 const NAME: Record<number, string> = { 11: 'Bube', 12: 'Dame', 13: 'König', 14: 'Ass', 15: 'Joker' };
 export const rankLabel = (r: number) => LABEL[r] ?? String(r);
 export const rankName = (r: number) => NAME[r] ?? String(r);
+export const rankPlural = (r: number) => ({ 2: 'Zweien', 11: 'Buben', 12: 'Damen', 13: 'Könige', 14: 'Asse' })[r] ?? `${r}er`;
 
 export const SPECIALS: Record<number, { bg: string; fg: string; art: ArtName; tip: string }> = {
   2: { bg: C.teal, fg: C.ink, art: 'fresh', tip: '2: Der Nächste darf alles legen' },

@@ -116,6 +116,7 @@ func TestBadInputChangesNothing(t *testing.T) {
 		for _, in := range []string{
 			`{}`, `{"type":"play"}`, `{"type":"play","cards":[]}`, `{"type":"play","cards":[999]}`, `{"type":"play","cards":[-1]}`,
 			`{"type":"pass"}`, `{"type":"give"}`, `{"type":"give","cards":[]}`, `{"type":"give","cards":[999,998]}`, `{"type":"take"}`,
+			`{"type":"ask"}`, `{"type":"ask","r":1}`, `{"type":"ask","r":15}`,
 		} {
 			for seat := range 3 {
 				a := game.NewAction()

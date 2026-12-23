@@ -59,16 +59,21 @@ export function fitsTrick(g: ArschlochState, hand: readonly Card[], ids: readonl
   return !top || (ids.length === top.count && ids.every(id => hand.some(c => c.id === id && strength(c.r) > strength(top.r))));
 }
 
-/** Tausch, bei dem dieser Platz noch Karten aussuchen muss */
-export const openSwap = (g: ArschlochState, seat: number): Swap | undefined => (g.phase === 'swap' ? g.swaps.find(s => s.high === seat && !s.given.length) : undefined);
+/** Es fehlt noch die Anfrage oder das, was dafür zurückgeht */
+export const pending = (s: Swap) => !s.ask || s.given.length < s.got.length;
+
+/** Tausch, bei dem dieser Platz noch fragen (`ask` ist 0) oder Karten aussuchen muss */
+export const openSwap = (g: ArschlochState, seat: number): Swap | undefined => (g.phase === 'swap' ? g.swaps.find(s => s.high === seat && pending(s)) : undefined);
+
+export const canAsk = (g: ArschlochState, seat: number, r: number) => openSwap(g, seat)?.ask === 0 && Number.isInteger(r) && r >= 2 && r <= 14;
 
 export function canGive(g: ArschlochState, seat: number, ids: readonly number[]): boolean {
   const swap = openSwap(g, seat);
-  return !!swap && ids.length === swap.count && new Set(ids).size === ids.length && ids.every(id => g.players[seat]!.hand.some(c => c.id === id));
+  return !!swap?.ask && ids.length === swap.got.length && new Set(ids).size === ids.length && ids.every(id => g.players[seat]!.hand.some(c => c.id === id));
 }
 
 /** Plätze, auf die das Spiel gerade wartet */
 export function arschlochActors(g: ArschlochState): number[] {
-  if (g.phase === 'swap') return g.swaps.filter(s => !s.given.length).map(s => s.high);
+  if (g.phase === 'swap') return g.swaps.filter(pending).map(s => s.high);
   return g.phase === 'play' && g.cur >= 0 ? [g.cur] : [];
 }

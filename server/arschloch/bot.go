@@ -20,7 +20,25 @@ func Bot(g *State, seat int) game.Action {
 		return a
 	}
 
-	if s := g.openSwap(seat); s != nil {
+	if s := g.openSwap(seat); s != nil && s.Ask == 0 {
+		// Hohe Werte sind am besten, aber je mehr davon man selbst hat, desto eher geht die Frage ins Leere
+		worth := func(r int) int {
+			n := 4
+			for _, c := range hand {
+				if c.R == r {
+					n--
+				}
+			}
+			return strength(r) * n
+		}
+		r := 2
+		for x := 14; x > 2; x-- {
+			if worth(x) > worth(r) {
+				r = x
+			}
+		}
+		return game.Action{Type: "ask", R: r}
+	} else if s != nil {
 		// Niedrige einzelne Karten zuerst abgeben, Paare und Drillinge möglichst behalten
 		same := map[int]int{}
 		for _, c := range hand {
@@ -28,7 +46,7 @@ func Bot(g *State, seat int) game.Action {
 		}
 		cost := func(c Card) int { return strength(c.R) + 3*(same[c.R]-1) }
 		slices.SortFunc(hand, func(a, b Card) int { return cmp.Or(cost(a)-cost(b), a.ID-b.ID) })
-		return action("give", hand[:s.Count])
+		return action("give", hand[:len(s.Got)])
 	}
 
 	// Gleiche Karten zusammen, die niedrigsten vorn

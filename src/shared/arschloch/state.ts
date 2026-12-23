@@ -4,13 +4,16 @@ export interface ArschlochPlayer { hand: Card[]; done: boolean }
 
 /** Kartentausch zwischen zwei Plätzen vor der Runde. Die Karten kennen nur die beiden. */
 export interface Swap {
-  /** Bekommt die besten Karten und sucht aus, was zurückgeht */
+  /** Fragt einmal nach einem Wert und sucht aus, was zurückgeht */
   high: number;
   low: number;
+  /** So viele Karten wechseln höchstens */
   count: number;
-  /** Beste Karten von `low`, schon übergeben */
+  /** Gefragter Wert, 0 = noch nicht gefragt. Es gibt nur einen Versuch. */
+  ask: number;
+  /** Karten von `low`, schon übergeben. Leer nach der Anfrage = Pech gehabt, der Tausch fällt aus */
   got: Card[];
-  /** Karten für `low`, leer = noch nicht ausgesucht */
+  /** Karten für `low`, genauso viele wie in got. Leer = noch nicht ausgesucht */
   given: Card[];
 }
 

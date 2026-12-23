@@ -134,7 +134,7 @@ function buttonRow() {
 /** Der große Knopf für den eigenen Zug */
 export function actionButton(label: string, fn: () => void, options: { on?: boolean; main?: boolean; col?: string }): void {
   const { x, y, w, h } = buttonRow();
-  button(x, y, w, h, label, fn, options);
+  button(x, y, w, h, label, fn, { ...options, space: true });
 }
 
 export function sideButtons(): void {

@@ -65,6 +65,7 @@ type Action struct {
 	Slot  int    `json:"slot"`
 	Card  int    `json:"card"`
 	Decks int    `json:"decks,omitempty"`
+	R     int    `json:"r,omitempty"` // Arschloch: gefragter Wert
 }
 
 // NewAction liefert die Vorlage zum Einlesen: nicht gesetzte Felder bleiben ungültig.

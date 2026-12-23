@@ -1,5 +1,5 @@
 /** Verbindet Eingaben, Tisch und Darstellung. */
-import { canFollow, canGive, canPlayCards, fitsTrick, openSwap } from '../shared/arschloch/rules.ts';
+import { canAsk, canFollow, canGive, canPlayCards, fitsTrick, openSwap } from '../shared/arschloch/rules.ts';
 import { beats, canAttack, canDefend, canTransfer, openPairs } from '../shared/durak/rules.ts';
 import type { Action, ArschlochEvent, DurakEvent, ServerMessage, TableEvent } from '../shared/protocol.ts';
 import { canCombine, canLay, canSwap, mustTake, source } from '../shared/rules.ts';
@@ -125,6 +125,7 @@ function receiveArschloch({ view, event, resync }: Extract<ServerMessage, { type
   const { g, player, myTurn } = arschlochTable()!;
   updateLayout(g.players.length, 'arschloch');
   if (event?.type === 'deal') {
+    app.ask = 0;
     resetEffects(); clearCards();
     let i = 0;
     for (let k = 0; k < Math.max(...g.players.map(p => p.hand.length)); k++) for (const p of g.players) if (p.hand[k]) addCard(p.hand[k].id, app.now + 0.2 + i++ * 0.035);
@@ -270,12 +271,22 @@ export function layArschloch(): void {
   send({ type: openSwap(t.g, t.me) ? 'give' : 'play', cards });
 }
 
+export function canAskArschloch(): boolean {
+  const t = arschlochTable();
+  return !!t && canAsk(t.g, t.me, app.ask);
+}
+
+/** Arschloch: beim Tausch nach dem gewählten Wert fragen, das geht nur einmal */
+export function askArschloch(): void {
+  if (canAskArschloch()) send({ type: 'ask', r: app.ask });
+}
+
 /** Arschloch: Handkarte auswählen. Beim Überbieten kommen gleich so viele gleiche mit, wie nötig sind. */
 function clickArschlochCard(id: number): void {
   const { g, me, player: { hand } } = arschlochTable()!, swap = openSwap(g, me), r = hand.find(c => c.id === id)?.r;
-  if (r === undefined || (g.phase === 'swap' && !swap)) { play('ungueltig'); return; }
+  if (r === undefined || (g.phase === 'swap' && !swap?.ask)) { play('ungueltig'); return; }
   const same = hand.filter(c => c.r === r).map(c => c.id);
-  if (swap) app.sel = app.sel.includes(id) ? app.sel.filter(x => x !== id) : [...app.sel, id].slice(-swap.count);
+  if (swap) app.sel = app.sel.includes(id) ? app.sel.filter(x => x !== id) : [...app.sel, id].slice(-swap.got.length);
   else if (g.top) {
     // Abwählen geht immer
     if (!app.sel.includes(id) && !canFollow(g, hand, r)) { play('ungueltig'); return; }

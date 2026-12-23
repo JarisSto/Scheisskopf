@@ -3,7 +3,6 @@
 package arschloch
 
 import (
-	"cmp"
 	"errors"
 	"slices"
 
@@ -26,11 +25,12 @@ type Player struct {
 
 // Swap: Kartentausch zwischen zwei Plätzen vor der Runde. Die Karten kennen nur die beiden.
 type Swap struct {
-	High  int    `json:"high"` // bekommt die besten Karten und sucht aus, was zurückgeht
+	High  int    `json:"high"` // fragt einmal nach einem Wert und sucht aus, was zurückgeht
 	Low   int    `json:"low"`
-	Count int    `json:"count"`
-	Got   []Card `json:"got"`
-	Given []Card `json:"given"` // leer = noch nicht ausgesucht
+	Count int    `json:"count"` // so viele Karten wechseln höchstens
+	Ask   int    `json:"ask"`   // gefragter Wert, 0 = noch nicht gefragt
+	Got   []Card `json:"got"`   // leer nach der Anfrage = Tausch fällt aus
+	Given []Card `json:"given"` // genauso viele wie Got, leer = noch nicht ausgesucht
 }
 
 // Top: zuletzt gelegte Karten, die es zu überbieten gilt.
@@ -96,22 +96,21 @@ func New(n int, prev []int, rng game.Rng) *State {
 		return g
 	}
 	g.Phase = swapping
-	g.swap(prev[0], prev[n-1], 2)
+	g.Swaps = append(g.Swaps, Swap{High: prev[0], Low: prev[n-1], Count: 2, Got: []Card{}, Given: []Card{}})
 	if n > 3 {
-		g.swap(prev[1], prev[n-2], 1)
+		g.Swaps = append(g.Swaps, Swap{High: prev[1], Low: prev[n-2], Count: 1, Got: []Card{}, Given: []Card{}})
 	}
 	return g
 }
 
-// swap: Die besten Karten wechseln sofort den Besitzer, da gibt es nichts zu entscheiden.
-func (g *State) swap(high, low, count int) {
-	from, to := g.Players[low], g.Players[high]
-	got := slices.Clone(from.Hand)
-	slices.SortFunc(got, func(a, b Card) int { return cmp.Or(strength(b.R)-strength(a.R), a.ID-b.ID) })
-	got = slices.Clone(got[:count])
-	from.remove(got)
-	to.Hand = append(to.Hand, got...)
-	g.Swaps = append(g.Swaps, Swap{High: high, Low: low, Count: count, Got: got, Given: []Card{}})
+// pending: Es fehlt noch die Anfrage oder das, was dafür zurückgeht.
+func (s *Swap) pending() bool { return s.Ask == 0 || len(s.Given) < len(s.Got) }
+
+// endSwap: Haben alle gefragt und zurückgegeben, geht es los.
+func (g *State) endSwap() {
+	if len(g.Actors()) == 0 {
+		g.Phase, g.Cur = game.Play, g.Prev[len(g.Prev)-1]
+	}
 }
 
 func (p *Player) remove(cards []Card) {
@@ -141,11 +140,11 @@ func (g *State) nextToAct(seat int) int {
 // TrickOver: Niemand kann oder will mehr überbieten, der Stich wird abgeräumt.
 func (g *State) TrickOver() bool { return g.Phase == game.Play && g.Cur < 0 }
 
-// openSwap: Tausch, bei dem dieser Platz noch Karten aussuchen muss.
+// openSwap: Tausch, bei dem dieser Platz noch fragen (Ask ist 0) oder Karten aussuchen muss.
 func (g *State) openSwap(seat int) *Swap {
 	if g.Phase == swapping {
 		for i := range g.Swaps {
-			if s := &g.Swaps[i]; s.High == seat && len(s.Given) == 0 {
+			if s := &g.Swaps[i]; s.High == seat && s.pending() {
 				return s
 			}
 		}
@@ -158,7 +157,7 @@ func (g *State) Actors() []int {
 	var out []int
 	if g.Phase == swapping {
 		for _, s := range g.Swaps {
-			if len(s.Given) == 0 {
+			if s.pending() {
 				out = append(out, s.High)
 			}
 		}
@@ -200,6 +199,7 @@ func (g *State) playCards(seat int, ids []int) []Card {
 
 // Fehler, die der Spieler zu sehen bekommt. Der Spielstand bleibt dabei unverändert.
 var (
+	errAsk     = errors.New("Danach kannst du nicht fragen")
 	errGive    = errors.New("Diese Karten kannst du nicht abgeben")
 	errPlay    = errors.New("Diese Karten darfst du nicht legen")
 	errPass    = errors.New("Du musst eine Karte legen")
@@ -210,9 +210,26 @@ var (
 func (g *State) Apply(seat int, a game.Action) (game.Event, error) {
 	p := g.Players[seat]
 	switch a.Type {
+	case "ask":
+		s := g.openSwap(seat)
+		if s == nil || s.Ask != 0 || a.R < 2 || a.R > 14 {
+			return nil, errAsk
+		}
+		s.Ask = a.R
+		from := g.Players[s.Low]
+		for _, c := range from.Hand {
+			if c.R == a.R && len(s.Got) < s.Count {
+				s.Got = append(s.Got, c)
+			}
+		}
+		from.remove(s.Got)
+		p.Hand = append(p.Hand, s.Got...)
+		g.Turns++
+		g.endSwap()
+		return game.Event{"type": "ask", "seat": seat, "to": s.Low, "r": a.R, "count": len(s.Got)}, nil
 	case "give":
 		s := g.openSwap(seat)
-		if s == nil || len(a.Cards) != s.Count {
+		if s == nil || s.Ask == 0 || len(a.Cards) != len(s.Got) {
 			return nil, errGive
 		}
 		cards := g.pick(seat, a.Cards)
@@ -223,10 +240,8 @@ func (g *State) Apply(seat int, a game.Action) (game.Event, error) {
 		p.remove(cards)
 		g.Players[s.Low].Hand = append(g.Players[s.Low].Hand, cards...)
 		g.Turns++
-		if len(g.Actors()) == 0 {
-			g.Phase, g.Cur = game.Play, g.Prev[len(g.Prev)-1]
-		}
-		return game.Event{"type": "give", "seat": seat, "to": s.Low, "count": s.Count}, nil
+		g.endSwap()
+		return game.Event{"type": "give", "seat": seat, "to": s.Low, "count": len(cards)}, nil
 	case "play":
 		cards := g.playCards(seat, a.Cards)
 		if cards == nil {

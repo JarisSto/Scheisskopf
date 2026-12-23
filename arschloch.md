@@ -26,7 +26,9 @@ Die Runde ist vorbei, wenn nur noch einer Karten hat.
 
 Ab der zweiten Runde am selben Tisch, nach dem Austeilen:
 
-- Das Arschloch gibt dem Präsidenten seine **2 besten** Karten. Der Präsident gibt **2 beliebige** zurück.
-- Ab 4 Spielern tauschen Vize-Arschloch und Vizepräsident genauso **eine** Karte.
-- Die besten Karten wechseln automatisch. Was getauscht wurde, sehen nur die beiden Beteiligten.
+- Der Präsident fragt das Arschloch nach **einem Wert**, z. B. nach Assen. Er hat nur **einen Versuch**.
+- Hat das Arschloch Karten davon, gibt es bis zu **2** ab. Der Präsident gibt genauso viele beliebige zurück.
+- Hat es keine, bekommt der Präsident nichts, und der Tausch fällt aus.
+- Ab 4 Spielern fragt der Vizepräsident genauso das Vize-Arschloch, aber nur um **eine** Karte.
+- Die Anfrage und wie viele Karten es gab, bekommen alle mit. Was zurückgeht, sehen nur die beiden Beteiligten.
 - Online gilt die Rangfolge weiter, solange niemand Neues am Tisch sitzt. Geht jemand, rücken die anderen auf. Kommt jemand dazu, beginnt es ohne Tausch von vorn.

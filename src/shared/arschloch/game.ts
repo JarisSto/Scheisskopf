@@ -2,7 +2,7 @@
 import type { Card, Rng } from '../cards.ts';
 import { RuleError } from '../game.ts';
 import type { ArschlochAction, ArschlochEvent } from '../protocol.ts';
-import { ARSCHLOCH_MAX_PLAYERS, ARSCHLOCH_MIN_PLAYERS, canGive, canPassTrick, canPlayCards, nextToAct, openSwap, strength, trickOver } from './rules.ts';
+import { ARSCHLOCH_MAX_PLAYERS, ARSCHLOCH_MIN_PLAYERS, canAsk, canGive, canPassTrick, canPlayCards, nextToAct, openSwap, pending, trickOver } from './rules.ts';
 import type { ArschlochState } from './state.ts';
 
 /** 52 Karten ohne Joker */
@@ -34,18 +34,14 @@ export function createArschloch(n: number, prev: readonly number[] = [], rng: Rn
     return g;
   }
   g.phase = 'swap';
-  swap(g, prev[0]!, prev[n - 1]!, 2);
-  if (n > 3) swap(g, prev[1]!, prev[n - 2]!, 1);
+  g.swaps.push({ high: prev[0]!, low: prev[n - 1]!, count: 2, ask: 0, got: [], given: [] });
+  if (n > 3) g.swaps.push({ high: prev[1]!, low: prev[n - 2]!, count: 1, ask: 0, got: [], given: [] });
   return g;
 }
 
-/** Die besten Karten wechseln sofort den Besitzer, da gibt es nichts zu entscheiden */
-function swap(g: ArschlochState, high: number, low: number, count: number): void {
-  const from = g.players[low]!;
-  const got = [...from.hand].sort((a, b) => strength(b.r) - strength(a.r) || a.id - b.id).slice(0, count);
-  from.hand = from.hand.filter(c => !got.includes(c));
-  g.players[high]!.hand.push(...got);
-  g.swaps.push({ high, low, count, got, given: [] });
+/** Haben alle gefragt und zurückgegeben, geht es los */
+function endSwap(g: ArschlochState): void {
+  if (!g.swaps.some(pending)) { g.phase = 'play'; g.cur = g.prev.at(-1)!; }
 }
 
 /** Wendet eine Aktion an. Wirft RuleError, wenn sie nicht erlaubt ist, und ändert dann nichts. */
@@ -53,6 +49,17 @@ export function applyArschloch(g: ArschlochState, seat: number, a: ArschlochActi
   const p = g.players[seat];
   if (!p) throw new RuleError('Unbekannter Platz');
   switch (a.type) {
+    case 'ask': {
+      if (!canAsk(g, seat, a.r)) throw new RuleError('Danach kannst du nicht fragen');
+      const deal = openSwap(g, seat)!, from = g.players[deal.low]!;
+      deal.ask = a.r;
+      deal.got = from.hand.filter(c => c.r === a.r).slice(0, deal.count);
+      from.hand = from.hand.filter(c => !deal.got.includes(c));
+      p.hand.push(...deal.got);
+      g.turns++;
+      endSwap(g);
+      return { type: 'ask', seat, to: deal.low, r: a.r, count: deal.got.length };
+    }
     case 'give': {
       if (!Array.isArray(a.cards) || !canGive(g, seat, a.cards)) throw new RuleError('Diese Karten kannst du nicht abgeben');
       const deal = openSwap(g, seat)!;
@@ -60,8 +67,8 @@ export function applyArschloch(g: ArschlochState, seat: number, a: ArschlochActi
       p.hand = p.hand.filter(c => !a.cards.includes(c.id));
       g.players[deal.low]!.hand.push(...deal.given);
       g.turns++;
-      if (g.swaps.every(s => s.given.length)) { g.phase = 'play'; g.cur = g.prev.at(-1)!; }
-      return { type: 'give', seat, to: deal.low, count: deal.count };
+      endSwap(g);
+      return { type: 'give', seat, to: deal.low, count: deal.given.length };
     }
     case 'play': {
       if (!Array.isArray(a.cards) || !canPlayCards(g, seat, a.cards)) throw new RuleError('Diese Karten darfst du nicht legen');
