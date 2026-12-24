@@ -90,6 +90,11 @@ import s87 from './spruch-idiot-1.mp3';
 import s88 from './spruch-idiot-2.mp3';
 import s89 from './spruch-idiot-3.mp3';
 import s90 from './spruch-idiot-4.mp3';
+import s91 from './emote-auslachen.mp3';
+import s92 from './spruch-auslachen-1.mp3';
+import s93 from './spruch-auslachen-2.mp3';
+import s94 from './spruch-auslachen-3.mp3';
+import s95 from './spruch-auslachen-4.mp3';
 
 /** Adresse jeder Tondatei */
 export const SOUND_FILES = {
@@ -184,5 +189,10 @@ export const SOUND_FILES = {
   'spruch-idiot-2': s88,
   'spruch-idiot-3': s89,
   'spruch-idiot-4': s90,
+  'emote-auslachen': s91,
+  'spruch-auslachen-1': s92,
+  'spruch-auslachen-2': s93,
+  'spruch-auslachen-3': s94,
+  'spruch-auslachen-4': s95,
 } as const;
 export type SoundName = keyof typeof SOUND_FILES;

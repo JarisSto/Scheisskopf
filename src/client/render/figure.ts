@@ -128,7 +128,11 @@ export function drawFigure(q: Ctx, avatar: number, emote: Emote, t: number): voi
   // Mund: offen beim Sprechen, unter dem Schnurrbart
   const lip = makeup ? C.red : C.wine;
   if (makeup && mouth) blob(q, 26 + x, 32 + y, 12, mouth + 4, tint(C.red, C.wine, flush), 2);
-  if (mouth) { blob(q, 27 + x, 33 + y, 10, mouth + 2, C.ink, 1); rect(q, 28 + x, 34 + y, 8, 1, C.cream); if (mouth > 3) rect(q, 30 + x, 32 + y + mouth, 4, 1, C.red); }
+  if (mouth && pose.wide) {
+    // Lachmund: oben breit mit Zahnreihe, unten rund mit Zunge
+    if (makeup) blob(q, 23 + x, 31 + y, 18, mouth + 5, tint(C.red, C.wine, flush), 3);
+    blob(q, 24 + x, 32 + y, 16, mouth + 3, C.ink, 3); rect(q, 25 + x, 32 + y, 14, 1, C.ink); rect(q, 25 + x, 33 + y, 14, 2, C.cream); rect(q, 29 + x, 32 + y + mouth, 6, 2, C.red);
+  } else if (mouth) { blob(q, 27 + x, 33 + y, 10, mouth + 2, C.ink, 1); rect(q, 28 + x, 34 + y, 8, 1, C.cream); if (mouth > 3) rect(q, 30 + x, 32 + y + mouth, 4, 1, C.red); }
   else if (pose.smile) { rect(q, 28 + x, 36 + y, 8, makeup ? 2 : 1, lip); rect(q, 27 + x, 35 + y, 1, 1, lip); rect(q, 36 + x, 35 + y, 1, 1, lip); }
   else { rect(q, 28 + x, 36 + y, 8, makeup ? 2 : 1, C.wine); rect(q, 27 + x, 37 + y, 1, 1, C.wine); rect(q, 36 + x, 37 + y, 1, 1, C.wine); }
   if (look.stache) { blob(q, 23 + x, 30 + y, 18, 4, hair, 1); rect(q, 22 + x, 32 + y, 4, 3, hair); rect(q, 38 + x, 32 + y, 4, 3, hair); rect(q, 25 + x, 30 + y, 6, 1, shade(hair, 0.3)); }
@@ -142,6 +146,12 @@ export function drawFigure(q: Ctx, avatar: number, emote: Emote, t: number): voi
   if (pose.steam) for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {
     const k = (t * 1.6 + i / 3) % 1, r = 2 + Math.round(k * 3);
     if (k < 0.85) blob(q, 32 + d * (17 + k * 11) - r / 2, 25 - k * 13 - r / 2, r, r, k < 0.5 ? C.cream : C.sand, 1);
+  }
+
+  // Lachtränen: fliegen im Bogen nach außen
+  if (pose.tears) for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const k = (t * 1.5 + i / 3 + (d > 0 ? 0.15 : 0)) % 1, tx = 32 + x + d * (13 + k * 15), ty = 24 + y - Math.sin(k * Math.PI) * 7 + k * 10;
+    blob(q, tx - 2, ty - 1, 4, 5, C.ink, 1); rect(q, tx - 1, ty, 2, 3, C.teal); rect(q, tx - 1, ty, 1, 1, C.cream);
   }
 
   blob(q, 9, 45, 11, 7, C.ink, 3); blob(q, 10, 46, 9, 6, skin, 2);

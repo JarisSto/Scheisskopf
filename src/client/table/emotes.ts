@@ -5,7 +5,7 @@ import { play, speak } from '../audio.ts';
 import { text, textW } from '../render/font.ts';
 import { drawFigure, FIGURE } from '../render/figure.ts';
 import { C } from '../render/palette.ts';
-import { CLINK, FINGER, HITS } from '../render/poses.ts';
+import { CLINK, FINGER, HITS, SLAPS } from '../render/poses.ts';
 import { size, ui } from '../render/stage.ts';
 import { box } from '../render/widgets.ts';
 import { settings } from '../settings.ts';
@@ -21,6 +21,7 @@ export const EMOTES: Record<Emote, { label: string; line: string; length: number
   prost: { label: 'Prost!', line: 'Prost!', length: 2.7, cues: [{ at: CLINK, fn: () => play('emote-prost') }] },
   wuetend: { label: 'Wütend', line: 'Das gibts doch nicht!', length: 2.4, cues: HITS.map(at => ({ at, fn: () => { play('emote-wuetend'); rattle(3); } })) },
   idiot: { label: 'Idiot!', line: 'Du Idiot!', length: 2.9, still: 1.4, cues: [{ at: FINGER, fn: () => play('emote-idiot') }] },
+  auslachen: { label: 'Auslachen', line: 'Hahaha!', length: 4.2, still: 1, cues: SLAPS.map(at => ({ at, fn: () => { play('emote-auslachen'); rattle(2); } })) },
 };
 /** Sekunden zwischen zwei eigenen Emotes. Der Server verlangt etwas weniger (emotePause in hub.go). */
 const PAUSE = 4;
@@ -42,7 +43,8 @@ export function resetEmotes(): void { active.clear(); ready = 0; }
 export const isEmoting = (seat: number) => { const a = active.get(seat); return !!a && a.start <= app.now; };
 
 export const emotesOn = () => settings.emotes && !!app.conn;
-export const emoteReady = () => app.now >= ready;
+/** Ein langes Emote muss erst zu Ende sein, sonst ginge das nächste verloren */
+export const emoteReady = () => app.now >= ready && !(app.view && app.view.me >= 0 && active.has(app.view.me));
 
 function begin(seat: number, emote: Emote, delay: number): void {
   if (!active.has(seat)) active.set(seat, { emote, start: app.now + delay, cue: 0, spoken: false });
@@ -75,7 +77,11 @@ export function emoteSelf(emote: Emote): void {
 export function react(e: TableEvent, view: TableView): void {
   if (e.type === 'deal') resetEmotes();
   if (!emotesOn() || !app.conn?.pause) return;
-  for (const { seat, emote } of reactionsTo(e, view.seats)) if (Math.random() < 0.35) begin(seat, emote, 0.6);
+  for (const { seat, emote } of reactionsTo(e, view.seats)) {
+    // Schadenfreude kommt seltener und erst, wenn sich der andere ausgeärgert hat
+    const mocking = emote === 'auslachen';
+    if (Math.random() < (mocking ? 0.2 : 0.35)) begin(seat, emote, mocking ? 2.6 : 0.6);
+  }
 }
 
 /** Platz der großen Figur: Gegner wachsen aus ihrem Namensschild, man selbst steht rechts über den Knöpfen, Zuschauer schauen von links herein */

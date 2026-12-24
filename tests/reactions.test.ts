@@ -6,9 +6,9 @@ import { assignVoices } from '../src/client/table/voices.ts';
 
 const seats = [{ bot: false }, { bot: true }, { bot: true }];
 
-test('Bots werden wütend, wenn sie aufnehmen müssen', () => {
-  expect(reactionsTo({ type: 'take', seat: 1, count: 5 }, seats)).toEqual([{ seat: 1, emote: 'wuetend' }]);
-  expect(reactionsTo({ type: 'pickUp', seat: 2, count: 5, finished: [] }, seats)).toEqual([{ seat: 2, emote: 'wuetend' }]);
+test('Bots werden wütend, wenn sie aufnehmen müssen, und der nächste lacht sie aus', () => {
+  expect(reactionsTo({ type: 'take', seat: 1, count: 5 }, seats)).toEqual([{ seat: 1, emote: 'wuetend' }, { seat: 2, emote: 'auslachen' }]);
+  expect(reactionsTo({ type: 'pickUp', seat: 2, count: 5, finished: [] }, seats)).toEqual([{ seat: 2, emote: 'wuetend' }, { seat: 1, emote: 'auslachen' }]);
 });
 
 test('Bots stoßen an, wenn sie fertig sind, in jedem Spiel', () => {
@@ -17,7 +17,8 @@ test('Bots stoßen an, wenn sie fertig sind, in jedem Spiel', () => {
 });
 
 test('Menschen reagieren nicht von selbst', () => {
-  expect(reactionsTo({ type: 'take', seat: 0, count: 5 }, seats)).toEqual([]);
+  expect(reactionsTo({ type: 'take', seat: 0, count: 5 }, seats)).toEqual([{ seat: 1, emote: 'auslachen' }]);
+  expect(reactionsTo({ type: 'take', seat: 0, count: 5 }, [{ bot: false }, { bot: false }])).toEqual([]);
   expect(reactionsTo({ type: 'beaten', seat: 0, count: 2, finished: [0] }, seats)).toEqual([]);
 });
 

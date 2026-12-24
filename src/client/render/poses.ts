@@ -21,6 +21,10 @@ export interface Pose {
   cheeks?: boolean;
   /** Mund offen, Höhe 3 bis 6. 0 = zu */
   mouth?: number;
+  /** Mund breit aufgerissen, nur mit mouth */
+  wide?: boolean;
+  /** Lachtränen spritzen aus den Augen */
+  tears?: boolean;
   /** Mundwinkel des geschlossenen Munds nach oben statt nach unten */
   smile?: boolean;
   /** Schaum auf der Oberlippe */
@@ -32,7 +36,7 @@ export interface Pose {
 }
 
 /** Sekunden, in denen der Krug anstößt und die Faust aufschlägt. Danach richten sich auch die Töne. */
-export const CLINK = 0.95, HITS = [0.75, 1.2, 1.65], FINGER = 0.9;
+export const CLINK = 0.95, HITS = [0.75, 1.2, 1.65], FINGER = 0.9, SLAPS = [1.7, 2.05, 2.4, 3.1, 3.45, 3.8];
 
 function mug(q: Ctx, x: number, y: number, full: boolean): void {
   blob(q, x + 9, y + 4, 6, 8, C.ink, 2); rect(q, x + 10, y + 6, 3, 4, C.teal);
@@ -113,5 +117,48 @@ function insult(t: number): Pose {
   };
 }
 
+function mock(t: number): Pose {
+  // Prustet hinter vorgehaltener Hand, platzt heraus und zeigt mit dem Finger, haut dann vor Lachen auf den Tisch, holt Luft und haut weiter
+  const BURST = 0.55, burst = t >= BURST, slapping = ease(t, 1.4, 1.6) * (1 - ease(t, 2.55, 2.7) * (1 - ease(t, 2.9, 3.05))), ha = Math.abs(Math.sin((t - BURST) * 13));
+  const sinceSlap = Math.min(9, ...SLAPS.map(s => t - s).filter(d => d >= 0)), jolt = sinceSlap < 0.12;
+  return {
+    x: burst ? Math.round(Math.sin(t * 8) * 1.4) : Math.round(Math.sin(t * 55) * 0.8),
+    // Kopf in den Nacken, danach vornüber
+    y: burst ? Math.round(mix(-2, 3, slapping) - ha * 2) + (jolt ? 1 : 0) : 1,
+    hop: burst ? Math.round(sinceSlap < 0.3 ? Math.sin((sinceSlap / 0.3) * Math.PI) * 5 : ha * 2) : 0,
+    flush: ease(t, 0.1, 0.6) * 0.45, laugh: burst, cheeks: true, smile: true, wide: true, tears: t > 0.9, mouth: burst ? 4 + Math.round(ha * 3) : 0,
+    props(q, { skin, dark, jacket, nails }) {
+      if (!burst) {
+        // Hand vor dem Mund, ein Kichern entweicht
+        const up = ease(t, 0, 0.2), hx = Math.round(mix(46, 33, up)), hy = Math.round(mix(45, 36, up) + Math.sin(t * 55) * 0.8);
+        sleeve(q, 48, 47, hx + 7, hy + 5, jacket);
+        blob(q, hx - 7, hy - 4, 16, 10, C.ink, 3); blob(q, hx - 6, hy - 3, 14, 8, skin, 3);
+        for (const d of [-1, 1, 3]) rect(q, hx - 6, hy + d, 8, 1, dark);
+        if (nails) for (const d of [-2, 0, 2]) rect(q, hx - 6, hy + d, 2, 1, nails);
+        return;
+      }
+      if (t < 1.45) {
+        // Ausgestreckter Zeigefinger, wippt im Takt des Lachens
+        const out = ease(t, BURST, BURST + 0.15), fx = Math.round(mix(52, 46, out) + Math.sin(t * 22) * 1.5), fy = 45;
+        sleeve(q, 56, 45, fx + 7, fy + 1, jacket);
+        blob(q, fx - 5, fy - 5, 13, 12, C.ink, 3); blob(q, fx - 4, fy - 4, 11, 10, skin, 2);
+        for (const d of [1, 3]) rect(q, fx - 3, fy + d, 6, 1, dark);
+        blob(q, fx - 20, fy - 5, 19, 6, C.ink, 2); blob(q, fx - 19, fy - 4, 20, 4, skin, 1); rect(q, fx - 17, fy - 1, 15, 1, dark);
+        rect(q, fx - 19, fy - 3, 2, 2, nails ?? tint(skin, C.cream, 0.6));
+        return;
+      }
+      // Flache Hand: ausholen und auf den Tisch
+      let lift = 0;
+      for (const s of SLAPS) lift = Math.max(lift, ease(t, s - 0.28, s - 0.1) * (1 - clamp((t - s + 0.07) / 0.07)));
+      const hx = 50, hy = Math.round(46 - lift * 17);
+      sleeve(q, 48, 47, hx + 2, hy + 3, jacket);
+      blob(q, hx - 9, hy - 2, 18, 8, C.ink, 3); blob(q, hx - 8, hy - 1, 16, 6, skin, 2);
+      for (const d of [1, 3]) rect(q, hx - 8, hy + d, 7, 1, dark);
+      if (nails) for (const d of [0, 2, 4]) rect(q, hx - 8, hy + d, 2, 1, nails);
+      if (jolt) for (const [a, b, w, h] of [[34, 47, 4, 1], [60, 45, 4, 1], [57, 39, 2, 2], [61, 40, 2, 2]] as const) rect(q, a, b, w, h, C.cream);
+    },
+  };
+}
+
 /** Haltung zum Zeitpunkt t (Sekunden seit Beginn) */
-export const POSES: Record<Emote, (t: number) => Pose> = { prost: toast, wuetend: rage, idiot: insult };
+export const POSES: Record<Emote, (t: number) => Pose> = { prost: toast, wuetend: rage, idiot: insult, auslachen: mock };
