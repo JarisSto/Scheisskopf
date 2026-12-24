@@ -1,7 +1,7 @@
 /** Letzter Schritt von bun run build: schreibt dist/sw.js mit der Liste aller Dateien, die offline gebraucht werden. */
 const ROOT = `${import.meta.dir}/..`, DIST = `${ROOT}/dist`;
 // Nur für Suchmaschinen und Vorschauen
-const SKIP = /^(og\.png|robots\.txt|sitemap\.xml|sw\.js)$/;
+const SKIP = /^(vorschau\.png|robots\.txt|sitemap\.xml|sw\.js)$/;
 
 // Der Hash geht über alle Inhalte. Ändert sich etwas, lädt der Service Worker neu.
 const files = [...new Bun.Glob('**/*').scanSync(DIST)].map(f => f.replaceAll('\\', '/')).filter(f => !SKIP.test(f)).sort(), hash = new Bun.CryptoHasher('sha256');

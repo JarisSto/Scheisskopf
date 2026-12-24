@@ -1,10 +1,18 @@
-/** Bildübersicht als PNG, ohne Browser. Für figures.ts und cards.ts. */
+/** PNG schreiben, ohne Browser. Für figures.ts, cards.ts und banner.ts. */
 import { deflateSync } from 'node:zlib';
 
 function chunk(type: string, data: Uint8Array): Buffer {
   const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8);
   out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(Bun.hash.crc32(body), body.length + 4);
   return out;
+}
+
+/** RGBA-Bildpunkte als PNG */
+export function encode(w: number, h: number, rgba: Buffer): Buffer {
+  const head = Buffer.alloc(13), raw = Buffer.alloc(h * (w * 4 + 1));
+  for (let y = 0; y < h; y++) rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+  head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 6;
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
 /** Raster aus cols x rows Bildern der Größe w x h, k-fach vergrößert */

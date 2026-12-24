@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "check": "bun run typecheck && bun run test",
     "traces": "bun scripts/traces.ts",
-    "icons": "bun scripts/icons.ts"
+    "icons": "bun scripts/icons.ts",
+    "banner": "bun scripts/banner.ts"
   },
   "dependencies": {
     "three": "0.170.0"
