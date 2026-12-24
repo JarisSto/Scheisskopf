@@ -78,6 +78,7 @@ const EMOTE_VOICES = [1, 2, 3, 4];
 const EMOTES = [
   { name: 'prost', when: 'Emote „Prost“: Die Krüge stoßen an', say: 'Prost!', tone: 'cheerful, hearty, loud toast in a pub', sec: 0.9, prompt: `Two heavy glass beer mugs clinking together once, solid bright clunk with a little beer slosh, immediate start. ${DRY}` },
   { name: 'wuetend', when: 'Emote „Wütend“: Die Faust trifft den Tisch', say: 'Das gibt\'s doch nicht!', tone: 'furious, shouting', sec: 0.6, prompt: `Single angry fist slammed on a massive oak table, deep hard thud with a short rattle of glasses, immediate start. ${DRY}` },
+  { name: 'idiot', when: 'Emote „Idiot“: Der Mittelfinger schnellt heraus', say: 'Du Idiot!', tone: 'annoyed, insulting, shouting across a pub table', sec: 0.6, prompt: `Single quick cartoon pop with a short springy twang, like something flicking up, immediate start. ${DRY}` },
 ];
 
 /** Eine zu erzeugende Datei: Geräusch oder Ansage */

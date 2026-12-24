@@ -85,6 +85,11 @@ import s82 from './spruch-wuetend-1.mp3';
 import s83 from './spruch-wuetend-2.mp3';
 import s84 from './spruch-wuetend-3.mp3';
 import s85 from './spruch-wuetend-4.mp3';
+import s86 from './emote-idiot.mp3';
+import s87 from './spruch-idiot-1.mp3';
+import s88 from './spruch-idiot-2.mp3';
+import s89 from './spruch-idiot-3.mp3';
+import s90 from './spruch-idiot-4.mp3';
 
 /** Adresse jeder Tondatei */
 export const SOUND_FILES = {
@@ -174,5 +179,10 @@ export const SOUND_FILES = {
   'spruch-wuetend-2': s83,
   'spruch-wuetend-3': s84,
   'spruch-wuetend-4': s85,
+  'emote-idiot': s86,
+  'spruch-idiot-1': s87,
+  'spruch-idiot-2': s88,
+  'spruch-idiot-3': s89,
+  'spruch-idiot-4': s90,
 } as const;
 export type SoundName = keyof typeof SOUND_FILES;
