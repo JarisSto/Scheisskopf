@@ -28,7 +28,7 @@ const (
 )
 
 // emotes, wie Emote in protocol.ts
-var emotes = []string{"prost", "wuetend"}
+var emotes = []string{"prost", "wuetend", "idiot"}
 
 // Spiele, wie Mode in protocol.ts
 const (

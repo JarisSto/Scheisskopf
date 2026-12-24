@@ -84,7 +84,7 @@ export type TableEvent =
   | { type: 'end' };
 
 /** Figur, die ein Spieler oder Zuschauer kurz groß zeigt. Ändert nichts am Spiel. */
-export type Emote = 'prost' | 'wuetend';
+export type Emote = 'prost' | 'wuetend' | 'idiot';
 
 export interface Reveal { seat: number; cards: Card[] }
 

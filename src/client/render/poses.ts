@@ -1,7 +1,7 @@
 /** Was die Figuren bei einem Emote tun. Jede Pose gilt für alle Figuren, gezeichnet werden sie in figure.ts. */
 import type { Emote } from '../../shared/protocol.ts';
 import { C } from './palette.ts';
-import { blob, clamp, type Ctx, ease, mix, rect, sleeve } from './pixels.ts';
+import { blob, clamp, type Ctx, ease, mix, rect, sleeve, tint } from './pixels.ts';
 
 /** Farben der Figur für Arme und Hände. nails: Nagellack */
 export interface Paint { skin: string; dark: string; jacket: string; nails: string | null }
@@ -32,7 +32,7 @@ export interface Pose {
 }
 
 /** Sekunden, in denen der Krug anstößt und die Faust aufschlägt. Danach richten sich auch die Töne. */
-export const CLINK = 0.95, HITS = [0.75, 1.2, 1.65];
+export const CLINK = 0.95, HITS = [0.75, 1.2, 1.65], FINGER = 0.9;
 
 function mug(q: Ctx, x: number, y: number, full: boolean): void {
   blob(q, x + 9, y + 4, 6, 8, C.ink, 2); rect(q, x + 10, y + 6, 3, 4, C.teal);
@@ -83,5 +83,35 @@ function rage(t: number): Pose {
   };
 }
 
+function insult(t: number): Pose {
+  // Faust hoch, sie bleibt stehen und spannt sich an, dann fährt der Mittelfinger aus. Zwei Stöße, am Ende als Faust wieder runter
+  const up = ease(t, 0.1, 0.4), down = ease(t, 2.5, 2.8), talk = t > 0.3 && t < 1.5, tense = t > 0.6 && t < FINGER - 0.1 ? Math.round(Math.sin(t * 60)) : 0;
+  const thrust = Math.max(0, ...[1.35, 1.7].map(at => ease(t, at - 0.12, at) * (1 - ease(t, at, at + 0.2))));
+  const grown = ease(t, FINGER - 0.1, FINGER + 0.12) * (1 - ease(t, 2.35, 2.5)), over = Math.max(0, 1 - Math.abs(t - FINGER - 0.16) / 0.07);
+  return {
+    x: -Math.round(thrust), y: Math.round(thrust), anger: ease(t, 0.05, 0.3) * 0.8, flush: ease(t, 0.1, 0.5) * 0.35,
+    mouth: talk ? 3 + Math.round(Math.abs(Math.sin(t * 13)) * 3) : 0, smile: t >= 1.5,
+    props(q, { skin, dark, jacket, nails }) {
+      const fx = 53 + tense, fy = Math.round(mix(mix(46, 31, up), 46, down) - thrust * 3), len = Math.round(grown * 15 + over * 2);
+      sleeve(q, 49, 48, fx, fy + 11, jacket);
+      // Handrücken
+      blob(q, fx - 5, fy + 3, 11, 9, C.ink, 2); blob(q, fx - 4, fy + 2, 9, 9, dark, 2);
+      blob(q, fx - 8, fy - 5, 16, 13, C.ink, 3); blob(q, fx - 7, fy - 4, 14, 11, skin, 3);
+      // Eingeklappte Finger links und rechts, der Daumen liegt an der Seite
+      for (const kx of [-4, 1, 4]) rect(q, fx + kx, fy - 4, 1, 4, dark);
+      rect(q, fx - 6, fy + 6, 12, 1, dark);
+      blob(q, fx - 9, fy, 5, 7, C.ink, 2); blob(q, fx - 8, fy + 1, 4, 5, skin, 1);
+      if (len > 0) {
+        blob(q, fx - 4, fy - 5 - len, 6, len + 4, C.ink, 2); blob(q, fx - 3, fy - 4 - len, 4, len + 5, skin, 1);
+        rect(q, fx, fy - 2 - len, 1, len + 2, dark);
+        if (len > 6) { rect(q, fx - 2, fy - 3 - len, 2, 3, nails ?? tint(skin, C.cream, 0.6)); rect(q, fx - 2, fy - 4 - Math.round(len * 0.35), 2, 1, dark); }
+      }
+      // Kurze Striche, wenn der Finger herausschnellt
+      const pop = t - FINGER;
+      if (pop > 0 && pop < 0.3) for (const [a, b, w, h] of [[-9, -17, 3, 1], [5, -17, 3, 1], [-7, -22, 2, 2], [4, -22, 2, 2]] as const) rect(q, fx + a + Math.sign(a) * pop * 8, fy + b, w, h, C.cream);
+    },
+  };
+}
+
 /** Haltung zum Zeitpunkt t (Sekunden seit Beginn) */
-export const POSES: Record<Emote, (t: number) => Pose> = { prost: toast, wuetend: rage };
+export const POSES: Record<Emote, (t: number) => Pose> = { prost: toast, wuetend: rage, idiot: insult };

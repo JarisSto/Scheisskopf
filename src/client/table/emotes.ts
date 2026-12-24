@@ -5,7 +5,7 @@ import { play, speak } from '../audio.ts';
 import { text, textW } from '../render/font.ts';
 import { drawFigure, FIGURE } from '../render/figure.ts';
 import { C } from '../render/palette.ts';
-import { CLINK, HITS } from '../render/poses.ts';
+import { CLINK, FINGER, HITS } from '../render/poses.ts';
 import { size, ui } from '../render/stage.ts';
 import { box } from '../render/widgets.ts';
 import { settings } from '../settings.ts';
@@ -16,10 +16,11 @@ import { assignVoices, type Voice } from './voices.ts';
 import { freeSlot, guestAvatar } from './guests.ts';
 
 interface Cue { at: number; fn: () => void }
-/** Den Spruch (spruch-<emote>-<Stimme>) gibt es zu jedem Emote, cues sind die Geräusche dazu. line ohne Apostroph, die Pixelschrift hat keinen. */
-export const EMOTES: Record<Emote, { label: string; line: string; length: number; cues: Cue[] }> = {
+/** Den Spruch (spruch-<emote>-<Stimme>) gibt es zu jedem Emote, cues sind die Geräusche dazu, still ist der Zeitpunkt des Standbilds ohne Bewegung. line ohne Apostroph, die Pixelschrift hat keinen. */
+export const EMOTES: Record<Emote, { label: string; line: string; length: number; still?: number; cues: Cue[] }> = {
   prost: { label: 'Prost!', line: 'Prost!', length: 2.7, cues: [{ at: CLINK, fn: () => play('emote-prost') }] },
   wuetend: { label: 'Wütend', line: 'Das gibts doch nicht!', length: 2.4, cues: HITS.map(at => ({ at, fn: () => { play('emote-wuetend'); rattle(3); } })) },
+  idiot: { label: 'Idiot!', line: 'Du Idiot!', length: 2.9, still: 1.4, cues: [{ at: FINGER, fn: () => play('emote-idiot') }] },
 };
 /** Sekunden zwischen zwei eigenen Emotes. Der Server verlangt etwas weniger (emotePause in hub.go). */
 const PAUSE = 4;
@@ -97,7 +98,7 @@ function place(seat: number, view: TableView) {
 
 export function drawEmotes(view: TableView): void {
   for (const [seat, a] of active) {
-    const { emote, start, guest } = a, { length, cues, line } = EMOTES[emote], t = app.now - start;
+    const { emote, start, guest } = a, { length, still = 0.6, cues, line } = EMOTES[emote], t = app.now - start;
     if (t < 0) continue;
     if (t > length) { active.delete(seat); continue; }
     if (!a.spoken && t >= SPEAK) { a.spoken = true; speak(`spruch-${emote}-${voiceOf(seat, view, guest)}`); }
@@ -108,7 +109,7 @@ export function drawEmotes(view: TableView): void {
     const s = calm ? 1 : Math.min(shrink, grow < 1 ? grow * (1.35 - 0.25 * grow) : 1 + Math.max(0, 0.1 - (t - 0.2)));
     const w = Math.round(p.w * s), h = Math.round(p.h * s), mid = Math.min(1, s);
     const cx = p.fromX + (p.x + p.w / 2 - p.fromX) * mid, cy = p.fromY + (p.y + p.h / 2 - p.fromY) * mid;
-    drawFigure(pen, guest === undefined ? view.seats[seat]!.avatar : guestAvatar(guest), emote, calm ? 0.6 : t); // ohne Bewegung: ein Standbild mitten im Emote
+    drawFigure(pen, guest === undefined ? view.seats[seat]!.avatar : guestAvatar(guest), emote, calm ? still : t); // ohne Bewegung: ein Standbild mitten im Emote
     ui.imageSmoothingEnabled = false;
     ui.drawImage(frame, Math.round(cx - w / 2), Math.round(cy - h / 2), w, h);
 
